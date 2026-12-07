@@ -6,6 +6,7 @@
   "documentation": "https://github.com/agravelot/sunny",
   "integration_type": "hub",
   "iot_class": "calculated",
+  "categories": ["blinds_curtains"],
   "issue_tracker": "https://github.com/agravelot/sunny/issues",
   "requirements": [],
   "version": "0.1.0"
