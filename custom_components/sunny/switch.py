@@ -39,9 +39,7 @@ async def async_setup_entry(
         window_id = _window_key(win, idx)
 
         if cover_entity_id:
-            device_info = await resolve_cover_device(
-                hass, entry, cover_entity_id, name
-            )
+            device_info = await resolve_cover_device(hass, entry, cover_entity_id, name)
             if device_info is None:
                 # Cover pas encore enregistré : on diffère la création (comme
                 # sensor/select/number/button) plutôt que de créer un device
@@ -52,20 +50,17 @@ async def async_setup_entry(
             device_info = fallback_device_info(entry, name)
 
         entities.append(
-            SunnyAutoControlSwitch(
-                coordinator, name, idx, window_id, cover_entity_id, device_info
-            )
+            SunnyAutoControlSwitch(coordinator, name, idx, window_id, cover_entity_id, device_info)
         )
 
     if pending_covers:
+
         @callback
         def _on_cover_registered(event):
             entity_id = event.data.get("entity_id")
             if entity_id in pending_covers:
                 pending_covers.discard(entity_id)
-                hass.async_create_task(
-                    hass.config_entries.async_reload(entry.entry_id)
-                )
+                hass.async_create_task(hass.config_entries.async_reload(entry.entry_id))
 
         entry.async_on_unload(
             async_track_entity_registry_updated_event(
@@ -114,14 +109,10 @@ class SunnyAutoControlSwitch(CoordinatorEntity, SwitchEntity, RestoreEntity):
         self._command_target = position
         self._command_threshold = threshold
         self._command_expires_at = time.monotonic() + float(
-            self.coordinator.entry.options.get(
-                "command_timeout", DEFAULT_COMMAND_TIMEOUT
-            )
+            self.coordinator.entry.options.get("command_timeout", DEFAULT_COMMAND_TIMEOUT)
         )
         state = self.hass.states.get(self._cover_entity_id)
-        self._command_start_position = (
-            self._resolve_position(state) if state is not None else None
-        )
+        self._command_start_position = self._resolve_position(state) if state is not None else None
         self._command_moved = False
 
     def _release_command(self) -> None:
@@ -161,9 +152,11 @@ class SunnyAutoControlSwitch(CoordinatorEntity, SwitchEntity, RestoreEntity):
             desired_position = data.get("desired_position")
             cover_entity = data.get("cover_entity")
             if desired_position is not None and cover_entity:
-                threshold = int(self.coordinator.entry.options.get(
-                    "position_threshold", DEFAULT_POSITION_THRESHOLD
-                ))
+                threshold = int(
+                    self.coordinator.entry.options.get(
+                        "position_threshold", DEFAULT_POSITION_THRESHOLD
+                    )
+                )
                 if self._command_target is not None:
                     if self._expired():
                         if self._command_was_overridden(
@@ -210,9 +203,7 @@ class SunnyAutoControlSwitch(CoordinatorEntity, SwitchEntity, RestoreEntity):
             was_moved = self._command_moved
             self._command_moved = True
             old_state = event.data.get("old_state")
-            if not self._manual_intervention(
-                old_state, new_state, new_position, was_moved
-            ):
+            if not self._manual_intervention(old_state, new_state, new_position, was_moved):
                 return
             self._command_target = None
             self._command_expires_at = 0
@@ -225,9 +216,9 @@ class SunnyAutoControlSwitch(CoordinatorEntity, SwitchEntity, RestoreEntity):
             return
         desired = data.get("desired_position")
         if desired is not None:
-            threshold = int(self.coordinator.entry.options.get(
-                "position_threshold", DEFAULT_POSITION_THRESHOLD
-            ))
+            threshold = int(
+                self.coordinator.entry.options.get("position_threshold", DEFAULT_POSITION_THRESHOLD)
+            )
             if not self._position_differs(new_position, desired, threshold):
                 return
             # Event de settle juste après l'arrivée : la position désirée peut
@@ -375,9 +366,11 @@ class SunnyAutoControlSwitch(CoordinatorEntity, SwitchEntity, RestoreEntity):
             desired_position = data.get("desired_position")
             cover_entity = data.get("cover_entity")
             if desired_position is not None and cover_entity:
-                threshold = int(self.coordinator.entry.options.get(
-                    "position_threshold", DEFAULT_POSITION_THRESHOLD
-                ))
+                threshold = int(
+                    self.coordinator.entry.options.get(
+                        "position_threshold", DEFAULT_POSITION_THRESHOLD
+                    )
+                )
                 if self._should_apply(desired_position, threshold, cover_entity):
                     self._set_command_target(desired_position, threshold)
                     await self._apply_staggered(cover_entity, desired_position)

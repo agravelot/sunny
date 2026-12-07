@@ -1,39 +1,37 @@
 """Coordinateur de données pour l'intégration Sunny."""
 
-from datetime import datetime, timezone
 import logging
+from datetime import UTC, datetime
 
-from homeassistant.core import HomeAssistant
 from homeassistant.config_entries import ConfigEntry
-from homeassistant.helpers.update_coordinator import DataUpdateCoordinator
-from homeassistant.helpers import entity_registry as er
+from homeassistant.core import HomeAssistant
 from homeassistant.helpers import device_registry as dr
+from homeassistant.helpers import entity_registry as er
+from homeassistant.helpers.update_coordinator import DataUpdateCoordinator
 
 from .const import (
-    DOMAIN,
     CONF_CLOUD_FACTOR,
-    DEFAULT_CLOUD_FACTOR,
-    DEFAULT_RELIEF_ANGLE,
-    DEFAULT_STRATEGY_HIGH,
-    DEFAULT_STRATEGY_LOW,
-    DEFAULT_TEMP_THRESHOLD,
-    DEFAULT_LIT_THRESHOLD,
-    DEFAULT_TARGET_ILLUMINATION,
-    DEFAULT_MAX_ILLUMINATION,
-    CONF_LUX_SENSORS,
-    CONF_LUX_AREA_ID,
     CONF_LUX_HIGH,
     CONF_LUX_LOW,
     CONF_LUX_STEP,
+    CONF_MAX_POSITION,
+    CONF_MIN_POSITION,
+    CONF_STAGGER_DELAY,
+    DEFAULT_CLOUD_FACTOR,
+    DEFAULT_LIT_THRESHOLD,
     DEFAULT_LUX_HIGH,
     DEFAULT_LUX_LOW,
     DEFAULT_LUX_STEP,
-    CONF_MIN_POSITION,
-    CONF_MAX_POSITION,
-    DEFAULT_MIN_POSITION,
+    DEFAULT_MAX_ILLUMINATION,
     DEFAULT_MAX_POSITION,
-    CONF_STAGGER_DELAY,
+    DEFAULT_MIN_POSITION,
+    DEFAULT_RELIEF_ANGLE,
     DEFAULT_STAGGER_DELAY,
+    DEFAULT_STRATEGY_HIGH,
+    DEFAULT_STRATEGY_LOW,
+    DEFAULT_TARGET_ILLUMINATION,
+    DEFAULT_TEMP_THRESHOLD,
+    DOMAIN,
 )
 from .solar_math import compute_window
 from .strategies import apply_cloud_factor, compute_glare_flags, get_strategy
@@ -207,13 +205,14 @@ class SunnyCoordinator(DataUpdateCoordinator):
                 _LOGGER.debug("Capteur lux '%s' introuvable", sid)
                 continue
             if cover_last_changed is not None:
-                now = datetime.now(timezone.utc)
+                now = datetime.now(UTC)
                 grace = int((now - cover_last_changed).total_seconds())
                 if grace < 60:
                     stale_count += 1
                     _LOGGER.debug(
                         "Capteur lux '%s' stale (couverture en pause %ds/60s après mouvement du volet)",
-                        sid, grace,
+                        sid,
+                        grace,
                     )
                     continue
             try:
@@ -221,7 +220,9 @@ class SunnyCoordinator(DataUpdateCoordinator):
                 fresh_values.append(val)
                 _LOGGER.debug(
                     "Capteur lux '%s' frais : %s lx (last_updated=%s)",
-                    sid, val, sensor_state.last_updated,
+                    sid,
+                    val,
+                    sensor_state.last_updated,
                 )
             except (ValueError, TypeError):
                 _LOGGER.debug("Capteur lux '%s' valeur non numérique: %s", sid, sensor_state.state)
@@ -229,7 +230,10 @@ class SunnyCoordinator(DataUpdateCoordinator):
         if not fresh_values:
             _LOGGER.info(
                 "Aucun capteur frais pour la fenêtre '%s' (%d stale sur %d), position inchangée à %d",
-                name, stale_count, len(sensor_ids), fallback,
+                name,
+                stale_count,
+                len(sensor_ids),
+                fallback,
             )
             return {
                 "lux": None,
@@ -241,7 +245,9 @@ class SunnyCoordinator(DataUpdateCoordinator):
         lux_value = sum(fresh_values) / len(fresh_values)
         _LOGGER.debug(
             "Lux agrégé pour '%s': %.0f lx (moyenne de %d capteurs)",
-            name, lux_value, len(fresh_values),
+            name,
+            lux_value,
+            len(fresh_values),
         )
         return {
             "lux": lux_value,
@@ -271,7 +277,10 @@ class SunnyCoordinator(DataUpdateCoordinator):
         if new_position != ctx["current_position"]:
             _LOGGER.info(
                 "Lux target '%s': lux=%.0f lx, position %d → %d",
-                win.get("name", "Inconnue"), lux, ctx["current_position"], new_position,
+                win.get("name", "Inconnue"),
+                lux,
+                ctx["current_position"],
+                new_position,
             )
         return new_position
 
@@ -291,10 +300,7 @@ class SunnyCoordinator(DataUpdateCoordinator):
         resolved = {key: ctx["sensors"] for key, ctx in lux_ctx.items()}
         groups = _merge_sensor_groups(resolved)
 
-        tiers = {
-            key: (0 if results[key].get("lit_pct", 0) == 0 else 1)
-            for key in lux_ctx
-        }
+        tiers = {key: (0 if results[key].get("lit_pct", 0) == 0 else 1) for key in lux_ctx}
         open_margins: dict[str, bool] = {}
         close_margins: dict[str, bool] = {}
         bounds: dict[str, tuple[int, int]] = {}
@@ -329,7 +335,11 @@ class SunnyCoordinator(DataUpdateCoordinator):
                 new_position = strategy.compute_position(data)
                 _LOGGER.debug(
                     "Lux glare '%s': lux=%.0f lx, tier=%d, can_open=%s, can_close=%s",
-                    win.get("name", key), lux, tiers[key], flags[key]["can_open"], flags[key]["can_close"],
+                    win.get("name", key),
+                    lux,
+                    tiers[key],
+                    flags[key]["can_open"],
+                    flags[key]["can_close"],
                 )
             results[key]["desired_position"] = max(min_pos, min(max_pos, new_position))
             if results[key]["desired_position"] != ctx["current_position"]:
@@ -354,9 +364,8 @@ class SunnyCoordinator(DataUpdateCoordinator):
             return self.data if self.data else {}
 
         weather_data = {"cloud_coverage": None, "weather_condition": None, "temperature": None}
-        weather_entity = (
-            self.entry.options.get("weather_entity")
-            or self.entry.data.get("weather_entity")
+        weather_entity = self.entry.options.get("weather_entity") or self.entry.data.get(
+            "weather_entity"
         )
         if weather_entity:
             weather = self.hass.states.get(weather_entity)
@@ -384,7 +393,9 @@ class SunnyCoordinator(DataUpdateCoordinator):
             if zone_entity:
                 zone = self.hass.states.get(zone_entity)
                 if zone is None:
-                    _LOGGER.warning("Entité zone '%s' introuvable pour la fenêtre '%s'", zone_entity, name)
+                    _LOGGER.warning(
+                        "Entité zone '%s' introuvable pour la fenêtre '%s'", zone_entity, name
+                    )
                 else:
                     lat = zone.attributes.get("latitude", lat)
                     lon = zone.attributes.get("longitude", lon)
@@ -399,9 +410,14 @@ class SunnyCoordinator(DataUpdateCoordinator):
 
             try:
                 data = compute_window(
-                    h=h, As=As, An=orientation,
-                    W=width, Hw=height, e=wall,
-                    obstacles=obstacles, altitude=alt,
+                    h=h,
+                    As=As,
+                    An=orientation,
+                    W=width,
+                    Hw=height,
+                    e=wall,
+                    obstacles=obstacles,
+                    altitude=alt,
                     ground_altitude=ground_alt,
                     relief_angle=relief_angle,
                 )
@@ -420,7 +436,9 @@ class SunnyCoordinator(DataUpdateCoordinator):
             data["strategy_low"] = win.get("strategy_low", DEFAULT_STRATEGY_LOW)
             data["temp_threshold"] = win.get("temp_threshold", DEFAULT_TEMP_THRESHOLD)
             data["lit_threshold"] = win.get("lit_threshold", DEFAULT_LIT_THRESHOLD)
-            data["target_illumination"] = win.get("target_illumination", DEFAULT_TARGET_ILLUMINATION)
+            data["target_illumination"] = win.get(
+                "target_illumination", DEFAULT_TARGET_ILLUMINATION
+            )
             data["max_illumination"] = win.get("max_illumination", DEFAULT_MAX_ILLUMINATION)
             # Ensoleillement géométrique corrigé des nuages, une fois pour
             # toutes les stratégies (cf. strategies.apply_cloud_factor).

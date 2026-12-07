@@ -4,7 +4,6 @@ from copy import deepcopy
 from typing import Any
 
 import voluptuous as vol
-
 from homeassistant import config_entries
 from homeassistant.config_entries import OptionsFlow, OptionsFlowWithReload
 from homeassistant.core import HomeAssistant, callback
@@ -21,73 +20,73 @@ from homeassistant.helpers.selector import (
 )
 
 from .const import (
-    DOMAIN,
-    CONF_POSITION_THRESHOLD,
-    DEFAULT_POSITION_THRESHOLD,
-    CONF_WEATHER_ENTITY,
-    CONF_CLOUD_FACTOR,
-    CONF_WINDOWS,
-    CONF_WINDOW_NAME,
-    CONF_WINDOW_ID,
-    CONF_COVER_ENTITY,
-    CONF_ORIENTATION,
-    CONF_WIDTH,
-    CONF_HEIGHT,
-    CONF_WALL_THICKNESS,
-    CONF_OBSTACLES,
-    CONF_OBSTACLE_X1,
-    CONF_OBSTACLE_Y1,
-    CONF_OBSTACLE_Z1,
-    CONF_OBSTACLE_X2,
-    CONF_OBSTACLE_Y2,
-    CONF_OBSTACLE_Z2,
-    CONF_TILT_THRESHOLD,
-    CONF_SLAT_TRANSMISSION,
-    CONF_RELIEF_ANGLE,
     CONF_ALTITUDE,
+    CONF_CLOUD_FACTOR,
+    CONF_COVER_ENTITY,
     CONF_GROUND_ALTITUDE,
-    CONF_ZONE_ENTITY,
-    CONF_STRATEGY,
-    CONF_STRATEGY_HIGH,
-    CONF_STRATEGY_LOW,
-    CONF_TEMP_THRESHOLD,
+    CONF_HEIGHT,
     CONF_LIT_THRESHOLD,
     CONF_LUX_AREA_ID,
     CONF_LUX_HIGH,
     CONF_LUX_LOW,
     CONF_LUX_SENSORS,
     CONF_LUX_STEP,
-    CONF_TARGET_ILLUMINATION,
     CONF_MAX_ILLUMINATION,
+    CONF_OBSTACLE_X1,
+    CONF_OBSTACLE_X2,
+    CONF_OBSTACLE_Y1,
+    CONF_OBSTACLE_Y2,
+    CONF_OBSTACLE_Z1,
+    CONF_OBSTACLE_Z2,
+    CONF_OBSTACLES,
+    CONF_ORIENTATION,
+    CONF_POSITION_THRESHOLD,
+    CONF_RELIEF_ANGLE,
+    CONF_SLAT_TRANSMISSION,
     CONF_STAGGER_DELAY,
-    DEFAULT_NAME,
-    DEFAULT_CLOUD_FACTOR,
-    DEFAULT_ORIENTATION,
-    DEFAULT_WIDTH,
-    DEFAULT_HEIGHT,
-    DEFAULT_WALL_THICKNESS,
-    DEFAULT_OBSTACLE_X1,
-    DEFAULT_OBSTACLE_Y1,
-    DEFAULT_OBSTACLE_Z1,
-    DEFAULT_OBSTACLE_X2,
-    DEFAULT_OBSTACLE_Y2,
-    DEFAULT_OBSTACLE_Z2,
-    DEFAULT_TILT_THRESHOLD,
-    DEFAULT_SLAT_TRANSMISSION,
-    DEFAULT_RELIEF_ANGLE,
+    CONF_STRATEGY,
+    CONF_STRATEGY_HIGH,
+    CONF_STRATEGY_LOW,
+    CONF_TARGET_ILLUMINATION,
+    CONF_TEMP_THRESHOLD,
+    CONF_TILT_THRESHOLD,
+    CONF_WALL_THICKNESS,
+    CONF_WEATHER_ENTITY,
+    CONF_WIDTH,
+    CONF_WINDOW_ID,
+    CONF_WINDOW_NAME,
+    CONF_WINDOWS,
+    CONF_ZONE_ENTITY,
     DEFAULT_ALTITUDE,
+    DEFAULT_CLOUD_FACTOR,
     DEFAULT_GROUND_ALTITUDE,
-    DEFAULT_STRATEGY,
-    DEFAULT_STRATEGY_HIGH,
-    DEFAULT_STRATEGY_LOW,
-    DEFAULT_TEMP_THRESHOLD,
+    DEFAULT_HEIGHT,
     DEFAULT_LIT_THRESHOLD,
     DEFAULT_LUX_HIGH,
     DEFAULT_LUX_LOW,
     DEFAULT_LUX_STEP,
-    DEFAULT_TARGET_ILLUMINATION,
     DEFAULT_MAX_ILLUMINATION,
+    DEFAULT_NAME,
+    DEFAULT_OBSTACLE_X1,
+    DEFAULT_OBSTACLE_X2,
+    DEFAULT_OBSTACLE_Y1,
+    DEFAULT_OBSTACLE_Y2,
+    DEFAULT_OBSTACLE_Z1,
+    DEFAULT_OBSTACLE_Z2,
+    DEFAULT_ORIENTATION,
+    DEFAULT_POSITION_THRESHOLD,
+    DEFAULT_RELIEF_ANGLE,
+    DEFAULT_SLAT_TRANSMISSION,
     DEFAULT_STAGGER_DELAY,
+    DEFAULT_STRATEGY,
+    DEFAULT_STRATEGY_HIGH,
+    DEFAULT_STRATEGY_LOW,
+    DEFAULT_TARGET_ILLUMINATION,
+    DEFAULT_TEMP_THRESHOLD,
+    DEFAULT_TILT_THRESHOLD,
+    DEFAULT_WALL_THICKNESS,
+    DEFAULT_WIDTH,
+    DOMAIN,
 )
 from .strategies import STRATEGY_OPTIONS
 
@@ -155,83 +154,131 @@ def _validate_lux_thresholds(values: dict) -> dict:
 def _build_window_schema(defaults: dict[str, Any] | None = None) -> vol.Schema:
     if defaults is None:
         defaults = {}
-    return vol.Schema({
-        vol.Required(CONF_WINDOW_NAME, default=defaults.get(CONF_WINDOW_NAME, DEFAULT_NAME)): str,
-        vol.Required(CONF_COVER_ENTITY, default=defaults.get(CONF_COVER_ENTITY)):
-            EntitySelector(EntitySelectorConfig(domain="cover")),
-        vol.Required(CONF_ORIENTATION, default=defaults.get(CONF_ORIENTATION, DEFAULT_ORIENTATION)):
-            vol.All(vol.Coerce(float), vol.Range(min=0, max=359)),
-        vol.Required(CONF_WIDTH, default=defaults.get(CONF_WIDTH, DEFAULT_WIDTH)):
-            vol.All(vol.Coerce(float), vol.Range(min=0.4, max=4.0)),
-        vol.Required(CONF_HEIGHT, default=defaults.get(CONF_HEIGHT, DEFAULT_HEIGHT)):
-            vol.All(vol.Coerce(float), vol.Range(min=0.4, max=3.0)),
-        vol.Required(CONF_WALL_THICKNESS, default=defaults.get(CONF_WALL_THICKNESS, DEFAULT_WALL_THICKNESS)):
-            vol.All(vol.Coerce(float), vol.Range(min=0.0, max=0.8)),
-        vol.Required(CONF_TILT_THRESHOLD, default=defaults.get(CONF_TILT_THRESHOLD, DEFAULT_TILT_THRESHOLD)):
-            vol.All(vol.Coerce(float), vol.Range(min=0.0, max=100.0)),
-        vol.Required(CONF_SLAT_TRANSMISSION, default=defaults.get(CONF_SLAT_TRANSMISSION, DEFAULT_SLAT_TRANSMISSION)):
-            vol.All(vol.Coerce(float), vol.Range(min=0.0, max=100.0)),
-        vol.Required(CONF_ALTITUDE, default=defaults.get(CONF_ALTITUDE, DEFAULT_ALTITUDE)):
-            vol.All(vol.Coerce(float), vol.Range(min=0.0, max=500.0)),
-        vol.Required(CONF_GROUND_ALTITUDE, default=defaults.get(CONF_GROUND_ALTITUDE, DEFAULT_GROUND_ALTITUDE)):
-            vol.All(vol.Coerce(float), vol.Range(min=0.0, max=3000.0)),
-        vol.Required(CONF_RELIEF_ANGLE, default=defaults.get(CONF_RELIEF_ANGLE, DEFAULT_RELIEF_ANGLE)):
-            vol.All(vol.Coerce(float), vol.Range(min=0.0, max=45.0)),
-        vol.Required(CONF_STRATEGY, default=defaults.get(CONF_STRATEGY, DEFAULT_STRATEGY)): vol.In(STRATEGY_OPTIONS),
-        vol.Optional(CONF_STRATEGY_HIGH, default=defaults.get(CONF_STRATEGY_HIGH, DEFAULT_STRATEGY_HIGH)):
-            vol.All(vol.Coerce(float), vol.Range(min=0, max=100)),
-        vol.Optional(CONF_STRATEGY_LOW, default=defaults.get(CONF_STRATEGY_LOW, DEFAULT_STRATEGY_LOW)):
-            vol.All(vol.Coerce(float), vol.Range(min=0, max=100)),
-        vol.Optional(CONF_TEMP_THRESHOLD, default=defaults.get(CONF_TEMP_THRESHOLD, DEFAULT_TEMP_THRESHOLD)):
-            vol.All(vol.Coerce(float), vol.Range(min=0, max=50)),
-        vol.Optional(CONF_LIT_THRESHOLD, default=defaults.get(CONF_LIT_THRESHOLD, DEFAULT_LIT_THRESHOLD)):
-            vol.All(vol.Coerce(float), vol.Range(min=0, max=100)),
-        vol.Optional(CONF_TARGET_ILLUMINATION, default=defaults.get(CONF_TARGET_ILLUMINATION, DEFAULT_TARGET_ILLUMINATION)):
-            vol.All(vol.Coerce(float), vol.Range(min=0, max=100)),
-        vol.Optional(CONF_MAX_ILLUMINATION, default=defaults.get(CONF_MAX_ILLUMINATION, DEFAULT_MAX_ILLUMINATION)):
-            vol.All(vol.Coerce(float), vol.Range(min=0, max=100)),
-        vol.Optional(CONF_ZONE_ENTITY, default=defaults.get(CONF_ZONE_ENTITY)):
-            EntitySelector(EntitySelectorConfig(domain="zone")),
-        vol.Optional(CONF_LUX_SENSORS, default=defaults.get(CONF_LUX_SENSORS, [])):
-            EntitySelector(EntitySelectorConfig(domain="sensor", device_class="illuminance", multiple=True)),
-        vol.Optional(CONF_LUX_AREA_ID, default=defaults.get(CONF_LUX_AREA_ID)):
-            AreaSelector(AreaSelectorConfig()),
-        vol.Optional(CONF_LUX_HIGH, default=defaults.get(CONF_LUX_HIGH, DEFAULT_LUX_HIGH)):
-            vol.All(vol.Coerce(float), vol.Range(min=100, max=100000)),
-        vol.Optional(CONF_LUX_LOW, default=defaults.get(CONF_LUX_LOW, DEFAULT_LUX_LOW)):
-            vol.All(vol.Coerce(float), vol.Range(min=100, max=100000)),
-        vol.Optional(CONF_LUX_STEP, default=defaults.get(CONF_LUX_STEP, DEFAULT_LUX_STEP)):
-            vol.All(vol.Coerce(int), vol.Range(min=1, max=50)),
-    })
+    return vol.Schema(
+        {
+            vol.Required(
+                CONF_WINDOW_NAME, default=defaults.get(CONF_WINDOW_NAME, DEFAULT_NAME)
+            ): str,
+            vol.Required(
+                CONF_COVER_ENTITY, default=defaults.get(CONF_COVER_ENTITY)
+            ): EntitySelector(EntitySelectorConfig(domain="cover")),
+            vol.Required(
+                CONF_ORIENTATION, default=defaults.get(CONF_ORIENTATION, DEFAULT_ORIENTATION)
+            ): vol.All(vol.Coerce(float), vol.Range(min=0, max=359)),
+            vol.Required(CONF_WIDTH, default=defaults.get(CONF_WIDTH, DEFAULT_WIDTH)): vol.All(
+                vol.Coerce(float), vol.Range(min=0.4, max=4.0)
+            ),
+            vol.Required(CONF_HEIGHT, default=defaults.get(CONF_HEIGHT, DEFAULT_HEIGHT)): vol.All(
+                vol.Coerce(float), vol.Range(min=0.4, max=3.0)
+            ),
+            vol.Required(
+                CONF_WALL_THICKNESS,
+                default=defaults.get(CONF_WALL_THICKNESS, DEFAULT_WALL_THICKNESS),
+            ): vol.All(vol.Coerce(float), vol.Range(min=0.0, max=0.8)),
+            vol.Required(
+                CONF_TILT_THRESHOLD,
+                default=defaults.get(CONF_TILT_THRESHOLD, DEFAULT_TILT_THRESHOLD),
+            ): vol.All(vol.Coerce(float), vol.Range(min=0.0, max=100.0)),
+            vol.Required(
+                CONF_SLAT_TRANSMISSION,
+                default=defaults.get(CONF_SLAT_TRANSMISSION, DEFAULT_SLAT_TRANSMISSION),
+            ): vol.All(vol.Coerce(float), vol.Range(min=0.0, max=100.0)),
+            vol.Required(
+                CONF_ALTITUDE, default=defaults.get(CONF_ALTITUDE, DEFAULT_ALTITUDE)
+            ): vol.All(vol.Coerce(float), vol.Range(min=0.0, max=500.0)),
+            vol.Required(
+                CONF_GROUND_ALTITUDE,
+                default=defaults.get(CONF_GROUND_ALTITUDE, DEFAULT_GROUND_ALTITUDE),
+            ): vol.All(vol.Coerce(float), vol.Range(min=0.0, max=3000.0)),
+            vol.Required(
+                CONF_RELIEF_ANGLE, default=defaults.get(CONF_RELIEF_ANGLE, DEFAULT_RELIEF_ANGLE)
+            ): vol.All(vol.Coerce(float), vol.Range(min=0.0, max=45.0)),
+            vol.Required(
+                CONF_STRATEGY, default=defaults.get(CONF_STRATEGY, DEFAULT_STRATEGY)
+            ): vol.In(STRATEGY_OPTIONS),
+            vol.Optional(
+                CONF_STRATEGY_HIGH, default=defaults.get(CONF_STRATEGY_HIGH, DEFAULT_STRATEGY_HIGH)
+            ): vol.All(vol.Coerce(float), vol.Range(min=0, max=100)),
+            vol.Optional(
+                CONF_STRATEGY_LOW, default=defaults.get(CONF_STRATEGY_LOW, DEFAULT_STRATEGY_LOW)
+            ): vol.All(vol.Coerce(float), vol.Range(min=0, max=100)),
+            vol.Optional(
+                CONF_TEMP_THRESHOLD,
+                default=defaults.get(CONF_TEMP_THRESHOLD, DEFAULT_TEMP_THRESHOLD),
+            ): vol.All(vol.Coerce(float), vol.Range(min=0, max=50)),
+            vol.Optional(
+                CONF_LIT_THRESHOLD, default=defaults.get(CONF_LIT_THRESHOLD, DEFAULT_LIT_THRESHOLD)
+            ): vol.All(vol.Coerce(float), vol.Range(min=0, max=100)),
+            vol.Optional(
+                CONF_TARGET_ILLUMINATION,
+                default=defaults.get(CONF_TARGET_ILLUMINATION, DEFAULT_TARGET_ILLUMINATION),
+            ): vol.All(vol.Coerce(float), vol.Range(min=0, max=100)),
+            vol.Optional(
+                CONF_MAX_ILLUMINATION,
+                default=defaults.get(CONF_MAX_ILLUMINATION, DEFAULT_MAX_ILLUMINATION),
+            ): vol.All(vol.Coerce(float), vol.Range(min=0, max=100)),
+            vol.Optional(CONF_ZONE_ENTITY, default=defaults.get(CONF_ZONE_ENTITY)): EntitySelector(
+                EntitySelectorConfig(domain="zone")
+            ),
+            vol.Optional(
+                CONF_LUX_SENSORS, default=defaults.get(CONF_LUX_SENSORS, [])
+            ): EntitySelector(
+                EntitySelectorConfig(domain="sensor", device_class="illuminance", multiple=True)
+            ),
+            vol.Optional(CONF_LUX_AREA_ID, default=defaults.get(CONF_LUX_AREA_ID)): AreaSelector(
+                AreaSelectorConfig()
+            ),
+            vol.Optional(
+                CONF_LUX_HIGH, default=defaults.get(CONF_LUX_HIGH, DEFAULT_LUX_HIGH)
+            ): vol.All(vol.Coerce(float), vol.Range(min=100, max=100000)),
+            vol.Optional(
+                CONF_LUX_LOW, default=defaults.get(CONF_LUX_LOW, DEFAULT_LUX_LOW)
+            ): vol.All(vol.Coerce(float), vol.Range(min=100, max=100000)),
+            vol.Optional(
+                CONF_LUX_STEP, default=defaults.get(CONF_LUX_STEP, DEFAULT_LUX_STEP)
+            ): vol.All(vol.Coerce(int), vol.Range(min=1, max=50)),
+        }
+    )
 
 
 def _build_weather_schema() -> vol.Schema:
-    return vol.Schema({
-        vol.Optional(CONF_WEATHER_ENTITY): EntitySelector(
-            EntitySelectorConfig(domain="weather")
-        ),
-        vol.Optional(CONF_CLOUD_FACTOR, default=DEFAULT_CLOUD_FACTOR):
-            vol.All(vol.Coerce(float), vol.Range(min=0, max=100)),
-    })
+    return vol.Schema(
+        {
+            vol.Optional(CONF_WEATHER_ENTITY): EntitySelector(
+                EntitySelectorConfig(domain="weather")
+            ),
+            vol.Optional(CONF_CLOUD_FACTOR, default=DEFAULT_CLOUD_FACTOR): vol.All(
+                vol.Coerce(float), vol.Range(min=0, max=100)
+            ),
+        }
+    )
 
 
 def _build_obstacle_schema(defaults: dict[str, Any] | None = None) -> vol.Schema:
     if defaults is None:
         defaults = {}
-    return vol.Schema({
-        vol.Required(CONF_OBSTACLE_X1, default=defaults.get("x1", DEFAULT_OBSTACLE_X1)):
-            vol.All(vol.Coerce(float)),
-        vol.Required(CONF_OBSTACLE_Y1, default=defaults.get("y1", DEFAULT_OBSTACLE_Y1)):
-            vol.All(vol.Coerce(float)),
-        vol.Required(CONF_OBSTACLE_Z1, default=defaults.get("z1", DEFAULT_OBSTACLE_Z1)):
-            vol.All(vol.Coerce(float)),
-        vol.Required(CONF_OBSTACLE_X2, default=defaults.get("x2", DEFAULT_OBSTACLE_X2)):
-            vol.All(vol.Coerce(float)),
-        vol.Required(CONF_OBSTACLE_Y2, default=defaults.get("y2", DEFAULT_OBSTACLE_Y2)):
-            vol.All(vol.Coerce(float)),
-        vol.Required(CONF_OBSTACLE_Z2, default=defaults.get("z2", DEFAULT_OBSTACLE_Z2)):
-            vol.All(vol.Coerce(float)),
-    })
+    return vol.Schema(
+        {
+            vol.Required(
+                CONF_OBSTACLE_X1, default=defaults.get("x1", DEFAULT_OBSTACLE_X1)
+            ): vol.All(vol.Coerce(float)),
+            vol.Required(
+                CONF_OBSTACLE_Y1, default=defaults.get("y1", DEFAULT_OBSTACLE_Y1)
+            ): vol.All(vol.Coerce(float)),
+            vol.Required(
+                CONF_OBSTACLE_Z1, default=defaults.get("z1", DEFAULT_OBSTACLE_Z1)
+            ): vol.All(vol.Coerce(float)),
+            vol.Required(
+                CONF_OBSTACLE_X2, default=defaults.get("x2", DEFAULT_OBSTACLE_X2)
+            ): vol.All(vol.Coerce(float)),
+            vol.Required(
+                CONF_OBSTACLE_Y2, default=defaults.get("y2", DEFAULT_OBSTACLE_Y2)
+            ): vol.All(vol.Coerce(float)),
+            vol.Required(
+                CONF_OBSTACLE_Z2, default=defaults.get("z2", DEFAULT_OBSTACLE_Z2)
+            ): vol.All(vol.Coerce(float)),
+        }
+    )
 
 
 def _cleanup_window_entities(
@@ -349,9 +396,11 @@ class SunnyConfigFlow(config_entries.ConfigFlow, domain=DOMAIN):
 
         return self.async_show_form(
             step_id="finish",
-            data_schema=vol.Schema({
-                vol.Optional("add_another", default=False): bool,
-            }),
+            data_schema=vol.Schema(
+                {
+                    vol.Optional("add_another", default=False): bool,
+                }
+            ),
             description_placeholders={
                 "count": str(len(self.data[CONF_WINDOWS])),
             },
@@ -419,15 +468,28 @@ class SunnyOptionsFlow(OptionsFlowWithReload):
                 return self.async_create_entry(data=self.data)
 
         options = [
-            {"label": f"{i+1}. {w.get(CONF_WINDOW_NAME, DEFAULT_NAME)}", "value": str(i)}
+            {"label": f"{i + 1}. {w.get(CONF_WINDOW_NAME, DEFAULT_NAME)}", "value": str(i)}
             for i, w in enumerate(self.data[CONF_WINDOWS])
         ]
         options.append({"label": "+ Ajouter une fenêtre", "value": "add"})
 
-        schema = vol.Schema({
-            vol.Required("action"): vol.In(["edit", "delete", "add", "weather", "position_threshold", "stagger", "obstacles", "done"]),
-            vol.Optional("window"): vol.In({o["value"]: o["label"] for o in options}),
-        })
+        schema = vol.Schema(
+            {
+                vol.Required("action"): vol.In(
+                    [
+                        "edit",
+                        "delete",
+                        "add",
+                        "weather",
+                        "position_threshold",
+                        "stagger",
+                        "obstacles",
+                        "done",
+                    ]
+                ),
+                vol.Optional("window"): vol.In({o["value"]: o["label"] for o in options}),
+            }
+        )
 
         return self.async_show_form(step_id="init", data_schema=schema)
 
@@ -467,8 +529,7 @@ class SunnyOptionsFlow(OptionsFlowWithReload):
             # ni 'id' — un remplacement intégral les effacerait définitivement.
             old_win = (
                 self.data[CONF_WINDOWS][self._editing]
-                if self._editing is not None
-                and self._editing < len(self.data[CONF_WINDOWS])
+                if self._editing is not None and self._editing < len(self.data[CONF_WINDOWS])
                 else {}
             )
             current = dict(self.data[CONF_WINDOWS][self._editing])
@@ -555,18 +616,19 @@ class SunnyOptionsFlow(OptionsFlowWithReload):
         )
         return self.async_show_form(
             step_id="weather",
-            data_schema=vol.Schema({
-                vol.Optional(CONF_WEATHER_ENTITY, default=current): EntitySelector(
-                    EntitySelectorConfig(domain="weather")
-                ),
-                vol.Optional(CONF_CLOUD_FACTOR, default=current_factor):
-                    vol.All(vol.Coerce(float), vol.Range(min=0, max=100)),
-            }),
+            data_schema=vol.Schema(
+                {
+                    vol.Optional(CONF_WEATHER_ENTITY, default=current): EntitySelector(
+                        EntitySelectorConfig(domain="weather")
+                    ),
+                    vol.Optional(CONF_CLOUD_FACTOR, default=current_factor): vol.All(
+                        vol.Coerce(float), vol.Range(min=0, max=100)
+                    ),
+                }
+            ),
         )
 
-    async def async_step_position_threshold(
-        self, user_input: dict[str, Any] | None = None
-    ):
+    async def async_step_position_threshold(self, user_input: dict[str, Any] | None = None):
         if user_input is not None:
             self.data[CONF_POSITION_THRESHOLD] = user_input[CONF_POSITION_THRESHOLD]
             return await self.async_step_init()
@@ -574,12 +636,13 @@ class SunnyOptionsFlow(OptionsFlowWithReload):
         current = self.data.get(CONF_POSITION_THRESHOLD, DEFAULT_POSITION_THRESHOLD)
         return self.async_show_form(
             step_id="position_threshold",
-            data_schema=vol.Schema({
-                vol.Required(CONF_POSITION_THRESHOLD, default=current):
-                    NumberSelector(
+            data_schema=vol.Schema(
+                {
+                    vol.Required(CONF_POSITION_THRESHOLD, default=current): NumberSelector(
                         NumberSelectorConfig(min=0, max=20, step=1, mode=NumberSelectorMode.BOX)
                     ),
-            }),
+                }
+            ),
         )
 
     async def async_step_stagger(self, user_input: dict[str, Any] | None = None):
@@ -590,12 +653,13 @@ class SunnyOptionsFlow(OptionsFlowWithReload):
         current = self.data.get(CONF_STAGGER_DELAY, DEFAULT_STAGGER_DELAY)
         return self.async_show_form(
             step_id="stagger",
-            data_schema=vol.Schema({
-                vol.Required(CONF_STAGGER_DELAY, default=current):
-                    NumberSelector(
+            data_schema=vol.Schema(
+                {
+                    vol.Required(CONF_STAGGER_DELAY, default=current): NumberSelector(
                         NumberSelectorConfig(min=0, max=30, step=1, mode=NumberSelectorMode.BOX)
                     ),
-            }),
+                }
+            ),
         )
 
     async def async_step_obstacles(self, user_input: dict[str, Any] | None = None):
@@ -633,17 +697,22 @@ class SunnyOptionsFlow(OptionsFlowWithReload):
 
         options = []
         for i, obs in enumerate(obstacles):
-            label = f"Obstacle {i+1} : ({obs.get('x1',0)},{obs.get('y1',0)},{obs.get('z1',0)})→({obs.get('x2',0)},{obs.get('y2',0)},{obs.get('z2',0)})"
-            options.extend([
-                {"label": f"✏️ {label}", "value": f"edit_{i}"},
-                {"label": f"🗑️ Supprimer", "value": f"delete_{i}"},
-            ])
+            label = f"Obstacle {i + 1} : ({obs.get('x1', 0)},{obs.get('y1', 0)},{obs.get('z1', 0)})→({obs.get('x2', 0)},{obs.get('y2', 0)},{obs.get('z2', 0)})"
+            options.extend(
+                [
+                    {"label": f"✏️ {label}", "value": f"edit_{i}"},
+                    {"label": "🗑️ Supprimer", "value": f"delete_{i}"},
+                ]
+            )
 
-        schema = vol.Schema({
-            vol.Required("action"): vol.In(
-                {o["value"]: o["label"] for o in options} | {"add": "+ Ajouter un obstacle", "back": "← Retour"}
-            ),
-        })
+        schema = vol.Schema(
+            {
+                vol.Required("action"): vol.In(
+                    {o["value"]: o["label"] for o in options}
+                    | {"add": "+ Ajouter un obstacle", "back": "← Retour"}
+                ),
+            }
+        )
 
         return self.async_show_form(step_id="obstacles", data_schema=schema)
 
@@ -654,14 +723,16 @@ class SunnyOptionsFlow(OptionsFlowWithReload):
             if self._editing is not None and self._editing < len(windows):
                 win = dict(windows[self._editing])
                 obstacles = list(win.get(CONF_OBSTACLES, []))
-                obstacles.append({
-                    "x1": user_input[CONF_OBSTACLE_X1],
-                    "y1": user_input[CONF_OBSTACLE_Y1],
-                    "z1": user_input[CONF_OBSTACLE_Z1],
-                    "x2": user_input[CONF_OBSTACLE_X2],
-                    "y2": user_input[CONF_OBSTACLE_Y2],
-                    "z2": user_input[CONF_OBSTACLE_Z2],
-                })
+                obstacles.append(
+                    {
+                        "x1": user_input[CONF_OBSTACLE_X1],
+                        "y1": user_input[CONF_OBSTACLE_Y1],
+                        "z1": user_input[CONF_OBSTACLE_Z1],
+                        "x2": user_input[CONF_OBSTACLE_X2],
+                        "y2": user_input[CONF_OBSTACLE_Y2],
+                        "z2": user_input[CONF_OBSTACLE_Z2],
+                    }
+                )
                 win[CONF_OBSTACLES] = obstacles
                 windows[self._editing] = win
                 self.data[CONF_WINDOWS] = windows

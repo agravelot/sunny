@@ -15,9 +15,11 @@ sys.path.insert(0, str(SRC))
 # Mocks des modules Home Assistant
 # ---------------------------------------------------------------------------
 
+
 class _MockRestoreEntity:
     async def async_added_to_hass(self) -> None:
         pass
+
     async def async_get_last_state(self):
         return None
 
@@ -30,14 +32,17 @@ class _MockSwitchEntity:
     _attr_device_info = None
     _attr_name = None
     _attr_entity_category = None
+
     def async_write_ha_state(self):
         pass
+
     def async_on_remove(self, callback):
         pass
 
 
 class _MockCoordinatorEntity:
     coordinator = None
+
     def __init__(self, coordinator, *args, context=None, **kwargs):
         self.coordinator = coordinator
 
@@ -53,8 +58,10 @@ class _MockSelectEntity:
 class _MockDataUpdateCoordinator:
     def __init__(self, *args, **kwargs):
         pass
+
     async def async_config_entry_first_refresh(self):
         pass
+
     async def async_request_refresh(self):
         pass
 
@@ -140,12 +147,11 @@ SRC = Path(__file__).resolve().parent.parent / "custom_components" / "sunny"
 sys.path.insert(0, str(SRC.parent))
 
 from sunny import switch as switch_module
-from sunny.const import DEFAULT_POSITION_THRESHOLD
-
 
 # ---------------------------------------------------------------------------
 # Fixtures
 # ---------------------------------------------------------------------------
+
 
 @pytest.fixture
 def mock_hass():
@@ -206,6 +212,7 @@ def _mock_state(state_value, current_position=None):
 # Tests SunnyAutoControlSwitch
 # ---------------------------------------------------------------------------
 
+
 class TestSunnyAutoControlSwitch:
     def test_initial_state_off(self, switch_instance):
         assert switch_instance._attr_is_on is False
@@ -229,7 +236,8 @@ class TestSunnyAutoControlSwitch:
         mock_hass.services.async_call.reset_mock()
         await switch_instance.async_turn_on()
         mock_hass.services.async_call.assert_called_once_with(
-            "cover", "set_cover_position",
+            "cover",
+            "set_cover_position",
             {"entity_id": "cover.test_shutter", "position": 50},
             blocking=True,
         )
@@ -351,7 +359,9 @@ class TestSunnyAutoControlSwitch:
         mock_hass.async_create_task.assert_not_called()
         switch_instance.async_write_ha_state.assert_called_once()
 
-    def test_expired_command_reached_target_reapplies_new_desired(self, switch_instance, mock_coordinator, mock_hass):
+    def test_expired_command_reached_target_reapplies_new_desired(
+        self, switch_instance, mock_coordinator, mock_hass
+    ):
         """Commande expirée mais cible commandée atteinte → pas de disable,
         la nouvelle position désirée (dérivée entre-temps) est appliquée."""
         switch_instance._attr_is_on = True
@@ -409,7 +419,9 @@ class TestSunnyAutoControlSwitch:
     # --- Stagger tests ---
 
     @pytest.mark.asyncio
-    async def test_apply_staggered_delay_skipped_when_zero(self, switch_instance, mock_coordinator, mock_hass):
+    async def test_apply_staggered_delay_skipped_when_zero(
+        self, switch_instance, mock_coordinator, mock_hass
+    ):
         switch_instance._window_idx = 0
         mock_coordinator.stagger_delay = 0
         mock_hass.services.async_call.reset_mock()
@@ -417,13 +429,16 @@ class TestSunnyAutoControlSwitch:
             await switch_instance._apply_staggered("cover.test_shutter", 50)
             mock_sleep.assert_not_called()
         mock_hass.services.async_call.assert_called_once_with(
-            "cover", "set_cover_position",
+            "cover",
+            "set_cover_position",
             {"entity_id": "cover.test_shutter", "position": 50},
             blocking=True,
         )
 
     @pytest.mark.asyncio
-    async def test_apply_staggered_window_idx_0_no_delay(self, switch_instance, mock_coordinator, mock_hass):
+    async def test_apply_staggered_window_idx_0_no_delay(
+        self, switch_instance, mock_coordinator, mock_hass
+    ):
         switch_instance._window_idx = 0
         mock_coordinator.stagger_delay = 3
         mock_hass.services.async_call.reset_mock()
@@ -433,7 +448,9 @@ class TestSunnyAutoControlSwitch:
         mock_hass.services.async_call.assert_called_once()
 
     @pytest.mark.asyncio
-    async def test_apply_staggered_window_idx_3_delay_3s(self, switch_instance, mock_coordinator, mock_hass):
+    async def test_apply_staggered_window_idx_3_delay_3s(
+        self, switch_instance, mock_coordinator, mock_hass
+    ):
         switch_instance._window_idx = 3
         mock_coordinator.stagger_delay = 1
         mock_hass.services.async_call.reset_mock()
@@ -443,7 +460,9 @@ class TestSunnyAutoControlSwitch:
         mock_hass.services.async_call.assert_called_once()
 
     @pytest.mark.asyncio
-    async def test_apply_staggered_custom_delay_and_idx(self, switch_instance, mock_coordinator, mock_hass):
+    async def test_apply_staggered_custom_delay_and_idx(
+        self, switch_instance, mock_coordinator, mock_hass
+    ):
         switch_instance._window_idx = 2
         mock_coordinator.stagger_delay = 5
         mock_hass.services.async_call.reset_mock()
@@ -453,14 +472,17 @@ class TestSunnyAutoControlSwitch:
         mock_hass.services.async_call.assert_called_once()
 
     @pytest.mark.asyncio
-    async def test_apply_staggered_delegates_to_apply_position(self, switch_instance, mock_coordinator, mock_hass):
+    async def test_apply_staggered_delegates_to_apply_position(
+        self, switch_instance, mock_coordinator, mock_hass
+    ):
         """Vérifie que _apply_staggered appelle bien _apply_position avec les bons arguments."""
         mock_coordinator.stagger_delay = 0
         mock_hass.services.async_call.reset_mock()
         with patch("asyncio.sleep", new_callable=AsyncMock):
             await switch_instance._apply_staggered("cover.test_shutter", 75)
         mock_hass.services.async_call.assert_called_once_with(
-            "cover", "set_cover_position",
+            "cover",
+            "set_cover_position",
             {"entity_id": "cover.test_shutter", "position": 75},
             blocking=True,
         )
@@ -469,6 +491,7 @@ class TestSunnyAutoControlSwitch:
 # ---------------------------------------------------------------------------
 # Tests WindowIdLookup
 # ---------------------------------------------------------------------------
+
 
 class TestWindowIdLookup:
     """Régression : les données coordinator sont lues par window_id, pas par nom.
@@ -488,7 +511,12 @@ class TestWindowIdLookup:
             "cover.petit": {"desired_position": 70, "cover_entity": "cover.petit"},
         }
         s = switch_module.SunnyAutoControlSwitch(
-            coord, name, window_idx, window_id, window_id, MagicMock(),
+            coord,
+            name,
+            window_idx,
+            window_id,
+            window_id,
+            MagicMock(),
         )
         s.hass = mock_hass
         s.async_write_ha_state = MagicMock()
@@ -500,7 +528,8 @@ class TestWindowIdLookup:
         s = self._make(mock_hass, "salon", "cover.grand")
         await s.async_turn_on()
         mock_hass.services.async_call.assert_called_once_with(
-            "cover", "set_cover_position",
+            "cover",
+            "set_cover_position",
             {"entity_id": "cover.grand", "position": 30},
             blocking=True,
         )
@@ -510,7 +539,8 @@ class TestWindowIdLookup:
         s = self._make(mock_hass, "salon", "cover.petit", window_idx=1)
         await s.async_turn_on()
         mock_hass.services.async_call.assert_called_once_with(
-            "cover", "set_cover_position",
+            "cover",
+            "set_cover_position",
             {"entity_id": "cover.petit", "position": 70},
             blocking=True,
         )
@@ -526,6 +556,7 @@ class TestWindowIdLookup:
 # Tests ShouldApply
 # ---------------------------------------------------------------------------
 
+
 class TestShouldApply:
     """Tests unitaires pour la méthode _should_apply."""
 
@@ -536,7 +567,12 @@ class TestShouldApply:
         coord.entry.entry_id = "test_entry"
         coord.data = {"test_id": {"desired_position": 50, "cover_entity": "cover.test_shutter"}}
         s = switch_module.SunnyAutoControlSwitch(
-            coord, "Test", 0, "test_id", "cover.test_shutter", MagicMock(),
+            coord,
+            "Test",
+            0,
+            "test_id",
+            "cover.test_shutter",
+            MagicMock(),
         )
         s.hass = mock_hass
         return s
@@ -601,6 +637,7 @@ class TestShouldApply:
 # Tests OnCoverStateChange
 # ---------------------------------------------------------------------------
 
+
 class TestOnCoverStateChange:
     """Tests unitaires pour la détection d'intervention manuelle."""
 
@@ -616,13 +653,20 @@ class TestOnCoverStateChange:
             },
         }
         s = switch_module.SunnyAutoControlSwitch(
-            coord, "Test", 0, "test_id", "cover.test_shutter", MagicMock(),
+            coord,
+            "Test",
+            0,
+            "test_id",
+            "cover.test_shutter",
+            MagicMock(),
         )
         s.hass = mock_hass
         s.async_write_ha_state = MagicMock()
         return s
 
-    def _event(self, state_value, current_position=None, old_state_value=None, old_current_position=None):
+    def _event(
+        self, state_value, current_position=None, old_state_value=None, old_current_position=None
+    ):
         new_state = _mock_state(state_value, current_position)
         event = MagicMock()
         event.data = {"new_state": new_state}
@@ -692,10 +736,14 @@ class TestOnCoverStateChange:
         s._command_target = 0
         s._command_threshold = 3
 
-        s._on_cover_state_change(self._event(
-            "open", current_position=7,
-            old_state_value="open", old_current_position=15,
-        ))
+        s._on_cover_state_change(
+            self._event(
+                "open",
+                current_position=7,
+                old_state_value="open",
+                old_current_position=15,
+            )
+        )
 
         assert s._attr_is_on is True
         assert s._command_target == 0
@@ -708,10 +756,14 @@ class TestOnCoverStateChange:
         s._command_target = 0
         s._command_threshold = 3
 
-        s._on_cover_state_change(self._event(
-            "closed", current_position=0,
-            old_state_value="open", old_current_position=3,
-        ))
+        s._on_cover_state_change(
+            self._event(
+                "closed",
+                current_position=0,
+                old_state_value="open",
+                old_current_position=3,
+            )
+        )
 
         assert s._attr_is_on is True
         assert s._command_target is None
@@ -724,10 +776,14 @@ class TestOnCoverStateChange:
         s._command_target = 0
         s._command_threshold = 3
 
-        s._on_cover_state_change(self._event(
-            "open", current_position=80,
-            old_state_value="closed", old_current_position=0,
-        ))
+        s._on_cover_state_change(
+            self._event(
+                "open",
+                current_position=80,
+                old_state_value="closed",
+                old_current_position=0,
+            )
+        )
 
         assert s._attr_is_on is False
         assert s._command_target is None
@@ -753,9 +809,12 @@ class TestOnCoverStateChange:
         s._command_target = 0
         s._command_threshold = 3
 
-        s._on_cover_state_change(self._event(
-            "30", old_state_value="50",
-        ))
+        s._on_cover_state_change(
+            self._event(
+                "30",
+                old_state_value="50",
+            )
+        )
 
         assert s._attr_is_on is True
         assert s._command_target == 0
@@ -768,9 +827,12 @@ class TestOnCoverStateChange:
         s._command_target = 0
         s._command_threshold = 3
 
-        s._on_cover_state_change(self._event(
-            "0", old_state_value="30",
-        ))
+        s._on_cover_state_change(
+            self._event(
+                "0",
+                old_state_value="30",
+            )
+        )
 
         assert s._attr_is_on is True
         assert s._command_target is None
@@ -786,27 +848,39 @@ class TestOnCoverStateChange:
         s._command_threshold = 3
 
         # Transit : même état, position intermédiaire
-        s._on_cover_state_change(self._event(
-            "open", current_position=7,
-            old_state_value="open", old_current_position=15,
-        ))
+        s._on_cover_state_change(
+            self._event(
+                "open",
+                current_position=7,
+                old_state_value="open",
+                old_current_position=15,
+            )
+        )
         assert s._attr_is_on is True
         assert s._command_target == 0
 
         # Destination : état change, position correspond
-        s._on_cover_state_change(self._event(
-            "closed", current_position=0,
-            old_state_value="open", old_current_position=3,
-        ))
+        s._on_cover_state_change(
+            self._event(
+                "closed",
+                current_position=0,
+                old_state_value="open",
+                old_current_position=3,
+            )
+        )
         assert s._attr_is_on is True
         assert s._command_target is None
 
         # Intervention manuelle
         s.async_write_ha_state.reset_mock()
-        s._on_cover_state_change(self._event(
-            "open", current_position=50,
-            old_state_value="closed", old_current_position=0,
-        ))
+        s._on_cover_state_change(
+            self._event(
+                "open",
+                current_position=50,
+                old_state_value="closed",
+                old_current_position=0,
+            )
+        )
         assert s._attr_is_on is False
         s.async_write_ha_state.assert_called_once()
 
@@ -818,27 +892,39 @@ class TestOnCoverStateChange:
         s._command_threshold = 3
 
         # Transit
-        s._on_cover_state_change(self._event(
-            "open", current_position=30,
-            old_state_value="closed", old_current_position=0,
-        ))
+        s._on_cover_state_change(
+            self._event(
+                "open",
+                current_position=30,
+                old_state_value="closed",
+                old_current_position=0,
+            )
+        )
         assert s._attr_is_on is True
         assert s._command_target == 100
 
         # Destination
-        s._on_cover_state_change(self._event(
-            "open", current_position=100,
-            old_state_value="open", old_current_position=97,
-        ))
+        s._on_cover_state_change(
+            self._event(
+                "open",
+                current_position=100,
+                old_state_value="open",
+                old_current_position=97,
+            )
+        )
         assert s._attr_is_on is True
         assert s._command_target is None
 
         # Fermeture manuelle
         s.async_write_ha_state.reset_mock()
-        s._on_cover_state_change(self._event(
-            "open", current_position=30,
-            old_state_value="open", old_current_position=100,
-        ))
+        s._on_cover_state_change(
+            self._event(
+                "open",
+                current_position=30,
+                old_state_value="open",
+                old_current_position=100,
+            )
+        )
         assert s._attr_is_on is False
         s.async_write_ha_state.assert_called_once()
 
@@ -849,10 +935,14 @@ class TestOnCoverStateChange:
         s._command_target = 0
         s._command_threshold = 3
 
-        s._on_cover_state_change(self._event(
-            "open", current_position=7,
-            old_state_value="open", old_current_position=15,
-        ))
+        s._on_cover_state_change(
+            self._event(
+                "open",
+                current_position=7,
+                old_state_value="open",
+                old_current_position=15,
+            )
+        )
         assert s._command_target == 0
 
         # L'utilisateur désactive manuellement
@@ -860,10 +950,14 @@ class TestOnCoverStateChange:
         s._command_target = None
 
         # Changement d'état suivant
-        s._on_cover_state_change(self._event(
-            "closed", current_position=0,
-            old_state_value="open", old_current_position=3,
-        ))
+        s._on_cover_state_change(
+            self._event(
+                "closed",
+                current_position=0,
+                old_state_value="open",
+                old_current_position=3,
+            )
+        )
         assert s._attr_is_on is False
 
     def test_transit_with_opening_closing_states(self, mock_hass):
@@ -873,17 +967,25 @@ class TestOnCoverStateChange:
         s._command_target = 100
         s._command_threshold = 3
 
-        s._on_cover_state_change(self._event(
-            "opening", current_position=50,
-            old_state_value="opening", old_current_position=30,
-        ))
+        s._on_cover_state_change(
+            self._event(
+                "opening",
+                current_position=50,
+                old_state_value="opening",
+                old_current_position=30,
+            )
+        )
         assert s._attr_is_on is True
         assert s._command_target == 100
 
-        s._on_cover_state_change(self._event(
-            "open", current_position=100,
-            old_state_value="opening", old_current_position=97,
-        ))
+        s._on_cover_state_change(
+            self._event(
+                "open",
+                current_position=100,
+                old_state_value="opening",
+                old_current_position=97,
+            )
+        )
         assert s._attr_is_on is True
         assert s._command_target is None
 
@@ -1071,10 +1173,14 @@ class TestOnCoverStateChange:
         s._command_target = 0
         s._command_threshold = 3
 
-        s._on_cover_state_change(self._event(
-            "open", current_position=80,
-            old_state_value="open", old_current_position=30,
-        ))
+        s._on_cover_state_change(
+            self._event(
+                "open",
+                current_position=80,
+                old_state_value="open",
+                old_current_position=30,
+            )
+        )
 
         assert s._attr_is_on is False
         assert s._command_target is None
@@ -1087,10 +1193,14 @@ class TestOnCoverStateChange:
         s._command_target = 0
         s._command_threshold = 3
 
-        s._on_cover_state_change(self._event(
-            "open", current_position=20,
-            old_state_value="open", old_current_position=60,
-        ))
+        s._on_cover_state_change(
+            self._event(
+                "open",
+                current_position=20,
+                old_state_value="open",
+                old_current_position=60,
+            )
+        )
 
         assert s._attr_is_on is True
         assert s._command_target == 0
@@ -1105,9 +1215,12 @@ class TestOnCoverStateChange:
         s._command_expires_at = 1.0
 
         with patch("sunny.switch.time.monotonic", return_value=2.0):
-            s._on_cover_state_change(self._event(
-                "60", old_state_value="70",
-            ))
+            s._on_cover_state_change(
+                self._event(
+                    "60",
+                    old_state_value="70",
+                )
+            )
 
         assert s._attr_is_on is False
         assert s._command_target is None
@@ -1122,9 +1235,12 @@ class TestOnCoverStateChange:
         s._command_expires_at = 1.0
 
         with patch("sunny.switch.time.monotonic", return_value=2.0):
-            s._on_cover_state_change(self._event(
-                "50", old_state_value="60",
-            ))
+            s._on_cover_state_change(
+                self._event(
+                    "50",
+                    old_state_value="60",
+                )
+            )
 
         assert s._attr_is_on is True
         s.async_write_ha_state.assert_not_called()
@@ -1136,10 +1252,14 @@ class TestOnCoverStateChange:
         s._command_target = 0
         s._command_threshold = 3
 
-        s._on_cover_state_change(self._event(
-            "open", current_position=60,
-            old_state_value="moving", old_current_position=70,
-        ))
+        s._on_cover_state_change(
+            self._event(
+                "open",
+                current_position=60,
+                old_state_value="moving",
+                old_current_position=70,
+            )
+        )
 
         assert s._attr_is_on is False
         assert s._command_target is None
@@ -1152,10 +1272,14 @@ class TestOnCoverStateChange:
         s._command_target = 0
         s._command_threshold = 3
 
-        s._on_cover_state_change(self._event(
-            "closed", current_position=0,
-            old_state_value="moving", old_current_position=5,
-        ))
+        s._on_cover_state_change(
+            self._event(
+                "closed",
+                current_position=0,
+                old_state_value="moving",
+                old_current_position=5,
+            )
+        )
 
         assert s._attr_is_on is True
         assert s._command_target is None
@@ -1172,17 +1296,25 @@ class TestOnCoverStateChange:
         s._command_threshold = 3
 
         # Arrivée : position à la cible → command_target clear
-        s._on_cover_state_change(self._event(
-            "opening", current_position=90,
-            old_state_value="opening", old_current_position=95,
-        ))
+        s._on_cover_state_change(
+            self._event(
+                "opening",
+                current_position=90,
+                old_state_value="opening",
+                old_current_position=95,
+            )
+        )
         assert s._command_target is None
 
         # Settle : opening→open, position inchangée
-        s._on_cover_state_change(self._event(
-            "open", current_position=90,
-            old_state_value="opening", old_current_position=90,
-        ))
+        s._on_cover_state_change(
+            self._event(
+                "open",
+                current_position=90,
+                old_state_value="opening",
+                old_current_position=90,
+            )
+        )
 
         assert s._attr_is_on is True
         s.async_write_ha_state.assert_not_called()
@@ -1194,16 +1326,24 @@ class TestOnCoverStateChange:
         s._command_target = 90
         s._command_threshold = 3
 
-        s._on_cover_state_change(self._event(
-            "opening", current_position=90,
-            old_state_value="opening", old_current_position=95,
-        ))
+        s._on_cover_state_change(
+            self._event(
+                "opening",
+                current_position=90,
+                old_state_value="opening",
+                old_current_position=95,
+            )
+        )
         assert s._command_target is None
 
-        s._on_cover_state_change(self._event(
-            "open", current_position=50,
-            old_state_value="open", old_current_position=90,
-        ))
+        s._on_cover_state_change(
+            self._event(
+                "open",
+                current_position=50,
+                old_state_value="open",
+                old_current_position=90,
+            )
+        )
 
         assert s._attr_is_on is False
         s.async_write_ha_state.assert_called_once()
@@ -1212,6 +1352,7 @@ class TestOnCoverStateChange:
 # ---------------------------------------------------------------------------
 # Tests CommandWasOverridden
 # ---------------------------------------------------------------------------
+
 
 class TestCommandWasOverridden:
     """Tests unitaires pour _command_was_overridden."""
@@ -1222,7 +1363,12 @@ class TestCommandWasOverridden:
         coord.entry.options = {}
         coord.entry.entry_id = "test_entry"
         s = switch_module.SunnyAutoControlSwitch(
-            coord, "Test", 0, "test_id", "cover.test_shutter", MagicMock(),
+            coord,
+            "Test",
+            0,
+            "test_id",
+            "cover.test_shutter",
+            MagicMock(),
         )
         s.hass = mock_hass
         return s
@@ -1257,48 +1403,69 @@ class TestCommandWasOverridden:
 # Tests SettleTransition
 # ---------------------------------------------------------------------------
 
+
 class TestSettleTransition:
     """Tests unitaires pour _is_settle_transition."""
 
     def test_moving_to_open_true(self):
-        assert switch_module.SunnyAutoControlSwitch._is_settle_transition(
-            _mock_state("moving"), _mock_state("open")
-        ) is True
+        assert (
+            switch_module.SunnyAutoControlSwitch._is_settle_transition(
+                _mock_state("moving"), _mock_state("open")
+            )
+            is True
+        )
 
     def test_opening_to_open_true(self):
-        assert switch_module.SunnyAutoControlSwitch._is_settle_transition(
-            _mock_state("opening"), _mock_state("open")
-        ) is True
+        assert (
+            switch_module.SunnyAutoControlSwitch._is_settle_transition(
+                _mock_state("opening"), _mock_state("open")
+            )
+            is True
+        )
 
     def test_closing_to_closed_true(self):
-        assert switch_module.SunnyAutoControlSwitch._is_settle_transition(
-            _mock_state("closing"), _mock_state("closed")
-        ) is True
+        assert (
+            switch_module.SunnyAutoControlSwitch._is_settle_transition(
+                _mock_state("closing"), _mock_state("closed")
+            )
+            is True
+        )
 
     def test_open_to_closed_false(self):
-        assert switch_module.SunnyAutoControlSwitch._is_settle_transition(
-            _mock_state("open"), _mock_state("closed")
-        ) is False
+        assert (
+            switch_module.SunnyAutoControlSwitch._is_settle_transition(
+                _mock_state("open"), _mock_state("closed")
+            )
+            is False
+        )
 
     def test_open_to_open_false(self):
-        assert switch_module.SunnyAutoControlSwitch._is_settle_transition(
-            _mock_state("open"), _mock_state("open")
-        ) is False
+        assert (
+            switch_module.SunnyAutoControlSwitch._is_settle_transition(
+                _mock_state("open"), _mock_state("open")
+            )
+            is False
+        )
 
     def test_none_state_false(self):
-        assert switch_module.SunnyAutoControlSwitch._is_settle_transition(
-            None, _mock_state("open")
-        ) is False
+        assert (
+            switch_module.SunnyAutoControlSwitch._is_settle_transition(None, _mock_state("open"))
+            is False
+        )
 
     def test_numeric_states_false(self):
-        assert switch_module.SunnyAutoControlSwitch._is_settle_transition(
-            _mock_state("70"), _mock_state("60")
-        ) is False
+        assert (
+            switch_module.SunnyAutoControlSwitch._is_settle_transition(
+                _mock_state("70"), _mock_state("60")
+            )
+            is False
+        )
 
 
 # ---------------------------------------------------------------------------
 # Tests ResolvePosition
 # ---------------------------------------------------------------------------
+
 
 class TestResolvePosition:
     """Tests unitaires pour _resolve_position."""
@@ -1338,6 +1505,7 @@ class TestResolvePosition:
 # Régression : cible publiée de façon optimiste avant le mouvement
 # ---------------------------------------------------------------------------
 
+
 class TestOptimisticTargetReport:
     """MQTT/Zigbee2MQTT publie current_position=cible dès la commande.
 
@@ -1357,8 +1525,12 @@ class TestOptimisticTargetReport:
             },
         }
         s = switch_module.SunnyAutoControlSwitch(
-            coord, "Volet cuisine", 0, "cover.volet_cuisine",
-            "cover.volet_cuisine", MagicMock(),
+            coord,
+            "Volet cuisine",
+            0,
+            "cover.volet_cuisine",
+            "cover.volet_cuisine",
+            MagicMock(),
         )
         s.hass = mock_hass
         s.async_write_ha_state = MagicMock()

@@ -40,34 +40,25 @@ async def async_setup_entry(
         window_id = _window_key(win, idx)
 
         if cover_entity_id:
-            device_info = await resolve_cover_device(
-                hass, entry, cover_entity_id, name
-            )
+            device_info = await resolve_cover_device(hass, entry, cover_entity_id, name)
             if device_info is None:
                 pending_covers.add(cover_entity_id)
                 continue
         else:
             device_info = fallback_device_info(entry, name)
 
-        entities.append(
-            SunnyMinPositionNumber(coordinator, name, idx, window_id, device_info)
-        )
-        entities.append(
-            SunnyMaxPositionNumber(coordinator, name, idx, window_id, device_info)
-        )
-        entities.append(
-            SunnyMaxIlluminationNumber(coordinator, name, idx, window_id, device_info)
-        )
+        entities.append(SunnyMinPositionNumber(coordinator, name, idx, window_id, device_info))
+        entities.append(SunnyMaxPositionNumber(coordinator, name, idx, window_id, device_info))
+        entities.append(SunnyMaxIlluminationNumber(coordinator, name, idx, window_id, device_info))
 
     if pending_covers:
+
         @callback
         def _on_cover_registered(event):
             entity_id = event.data.get("entity_id")
             if entity_id in pending_covers:
                 pending_covers.discard(entity_id)
-                hass.async_create_task(
-                    hass.config_entries.async_reload(entry.entry_id)
-                )
+                hass.async_create_task(hass.config_entries.async_reload(entry.entry_id))
 
         entry.async_on_unload(
             async_track_entity_registry_updated_event(
@@ -150,13 +141,12 @@ class SunnyBasePositionNumber(CoordinatorEntity, NumberEntity):
             windows[idx] = dict(windows[idx])
             windows[idx][self._get_config_key()] = int_value
         new_options["windows"] = windows
-        self.hass.config_entries.async_update_entry(
-            self.coordinator.entry, options=new_options
-        )
+        self.hass.config_entries.async_update_entry(self.coordinator.entry, options=new_options)
         self.coordinator.entry = self.hass.config_entries.async_get_entry(
             self.coordinator.entry.entry_id
         )
         await self.coordinator.async_request_refresh()
+
 
 class SunnyMinPositionNumber(SunnyBasePositionNumber):
     """Entité number pour la position minimale désirée."""
@@ -171,7 +161,9 @@ class SunnyMinPositionNumber(SunnyBasePositionNumber):
         window_id: str,
         device_info,
     ) -> None:
-        super().__init__(coordinator, window_name, window_idx, window_id, device_info, "min_position")
+        super().__init__(
+            coordinator, window_name, window_idx, window_id, device_info, "min_position"
+        )
         self._attr_name = f"{window_name} Position min"
 
     def _get_config_key(self) -> str:
@@ -194,7 +186,9 @@ class SunnyMaxPositionNumber(SunnyBasePositionNumber):
         window_id: str,
         device_info,
     ) -> None:
-        super().__init__(coordinator, window_name, window_idx, window_id, device_info, "max_position")
+        super().__init__(
+            coordinator, window_name, window_idx, window_id, device_info, "max_position"
+        )
         self._attr_name = f"{window_name} Position max"
 
     def _get_config_key(self) -> str:
@@ -217,7 +211,9 @@ class SunnyMaxIlluminationNumber(SunnyBasePositionNumber):
         window_id: str,
         device_info,
     ) -> None:
-        super().__init__(coordinator, window_name, window_idx, window_id, device_info, "max_illumination")
+        super().__init__(
+            coordinator, window_name, window_idx, window_id, device_info, "max_illumination"
+        )
         self._attr_name = f"{window_name} Ensoleillement max"
 
     def _get_config_key(self) -> str:

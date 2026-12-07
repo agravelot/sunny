@@ -14,6 +14,7 @@ sys.path.insert(0, str(SRC))
 # Mocks
 # ---------------------------------------------------------------------------
 
+
 class _MockButtonEntity:
     _attr_icon = None
     _attr_has_entity_name = False
@@ -21,14 +22,17 @@ class _MockButtonEntity:
     _attr_device_info = None
     _attr_name = None
     _attr_entity_category = None
+
     def async_write_ha_state(self):
         pass
+
     def async_on_remove(self, callback):
         pass
 
 
 class _MockCoordinatorEntity:
     coordinator = None
+
     def __init__(self, coordinator, *args, context=None, **kwargs):
         self.coordinator = coordinator
 
@@ -36,8 +40,10 @@ class _MockCoordinatorEntity:
 class _MockDataUpdateCoordinator:
     def __init__(self, *args, **kwargs):
         pass
+
     async def async_config_entry_first_refresh(self):
         pass
+
     async def async_request_refresh(self):
         pass
 
@@ -132,10 +138,10 @@ sys.path.insert(0, str(SRC.parent))
 
 from sunny import button as button_module
 
-
 # ---------------------------------------------------------------------------
 # Fixtures
 # ---------------------------------------------------------------------------
+
 
 @pytest.fixture
 def mock_hass():
@@ -143,9 +149,7 @@ def mock_hass():
     hass.services.async_call = AsyncMock()
     hass.async_create_task = MagicMock()
     hass.config_entries.async_update_entry = MagicMock()
-    hass.config_entries.async_get_entry = MagicMock(return_value=MagicMock(
-        options={"windows": []}
-    ))
+    hass.config_entries.async_get_entry = MagicMock(return_value=MagicMock(options={"windows": []}))
     return hass
 
 
@@ -172,7 +176,11 @@ def device_info():
 @pytest.fixture
 def reset_button(mock_coordinator, device_info, mock_hass):
     b = button_module.SunnyResetBoundsButton(
-        mock_coordinator, "Test", 0, "test_id", device_info,
+        mock_coordinator,
+        "Test",
+        0,
+        "test_id",
+        device_info,
     )
     b.hass = mock_hass
     return b
@@ -181,6 +189,7 @@ def reset_button(mock_coordinator, device_info, mock_hass):
 # ---------------------------------------------------------------------------
 # Tests SunnyResetBoundsButton
 # ---------------------------------------------------------------------------
+
 
 class TestSunnyResetBoundsButton:
     def test_creation(self, reset_button):

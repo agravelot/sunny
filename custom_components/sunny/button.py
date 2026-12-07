@@ -33,28 +33,23 @@ async def async_setup_entry(
         window_id = _window_key(win, idx)
 
         if cover_entity_id:
-            device_info = await resolve_cover_device(
-                hass, entry, cover_entity_id, name
-            )
+            device_info = await resolve_cover_device(hass, entry, cover_entity_id, name)
             if device_info is None:
                 pending_covers.add(cover_entity_id)
                 continue
         else:
             device_info = fallback_device_info(entry, name)
 
-        entities.append(
-            SunnyResetBoundsButton(coordinator, name, idx, window_id, device_info)
-        )
+        entities.append(SunnyResetBoundsButton(coordinator, name, idx, window_id, device_info))
 
     if pending_covers:
+
         @callback
         def _on_cover_registered(event):
             entity_id = event.data.get("entity_id")
             if entity_id in pending_covers:
                 pending_covers.discard(entity_id)
-                hass.async_create_task(
-                    hass.config_entries.async_reload(entry.entry_id)
-                )
+                hass.async_create_task(hass.config_entries.async_reload(entry.entry_id))
 
         entry.async_on_unload(
             async_track_entity_registry_updated_event(
@@ -116,9 +111,7 @@ class SunnyResetBoundsButton(CoordinatorEntity, ButtonEntity):
             windows[idx]["min_position"] = DEFAULT_MIN_POSITION
             windows[idx]["max_position"] = DEFAULT_MAX_POSITION
         new_options["windows"] = windows
-        self.hass.config_entries.async_update_entry(
-            self.coordinator.entry, options=new_options
-        )
+        self.hass.config_entries.async_update_entry(self.coordinator.entry, options=new_options)
         self.coordinator.entry = self.hass.config_entries.async_get_entry(
             self.coordinator.entry.entry_id
         )

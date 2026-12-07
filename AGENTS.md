@@ -12,9 +12,11 @@ Home Assistant custom integration to automatically control blinds/shutters based
 
 ```bash
 python3 -m pytest tests/ -v    # 387 unit tests (solar_math + strategies + coordinator + switch + number + button + services)
+ruff check .                   # lint (config in ruff.toml)
+ruff format --check .          # formatting
 ```
 
-GitHub CI also validates HACS (`hacs/action`) and hassfest (`home-assistant/actions/hassfest`). No lint, no typecheck, no build.
+GitHub CI also validates HACS (`hacs/action`) and hassfest (`home-assistant/actions/hassfest`), and runs both ruff commands. No typecheck, no build. Pre-commit runs `ruff --fix` and `ruff-format`.
 
 ## Architecture
 

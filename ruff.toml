@@ -16,6 +16,15 @@ lint.ignore = [
     "E741",  # ambiguous-variable-name — too many single-letter vars
 ]
 
+[lint.per-file-ignores]
+# Physical notation from FORMULA.md: As (sun azimuth), An (wall azimuth),
+# W (window width), Hw (window height).
+"custom_components/sunny/solar_math.py" = ["N803"]
+"custom_components/sunny/strategies.py" = ["N806"]
+"custom_components/sunny/coordinator.py" = ["N806"]
+# Tests prepend custom_components/ to sys.path before importing modules directly.
+"tests/*.py" = ["E402"]
+
 [format]
 quote-style = "double"
 indent-style = "space"

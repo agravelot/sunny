@@ -49,10 +49,8 @@ jobs:
       - parallel:
           - name: Ruff lint check
             run: ruff check --output-format github
-            continue-on-error: true
           - name: Ruff format check
             run: ruff format --check
-            continue-on-error: true
           - name: YAML lint
             run: yamllint .github/ hacs.json
             continue-on-error: true

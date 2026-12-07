@@ -52,10 +52,10 @@ sys.modules["voluptuous"] = MagicMock()
 
 from sunny import services as svc
 
-
 # ---------------------------------------------------------------------------
 # Helpers
 # ---------------------------------------------------------------------------
+
 
 class _MockEntityEntry:
     def __init__(self, entity_id, domain, platform):
@@ -109,6 +109,7 @@ def _entry(eid, domain="switch", platform="sunny"):
 # Tests
 # ---------------------------------------------------------------------------
 
+
 class TestFindAllAutoControlSwitches:
     def test_returns_sunny_switches_only(self):
         entities = [
@@ -151,7 +152,10 @@ class TestHandleSetAutoControl:
         args = hass.services.async_call.call_args
         assert args[0][0] == "switch"
         assert args[0][1] == "turn_on"
-        assert set(args[0][2]["entity_id"]) == {"switch.grand_pilotage_auto", "switch.petit_pilotage_auto"}
+        assert set(args[0][2]["entity_id"]) == {
+            "switch.grand_pilotage_auto",
+            "switch.petit_pilotage_auto",
+        }
         assert args[1] == {"context": None}
 
     @pytest.mark.asyncio
@@ -166,7 +170,8 @@ class TestHandleSetAutoControl:
         await svc._handle_set_auto_control(hass, call)
 
         hass.services.async_call.assert_called_once_with(
-            "switch", "turn_off",
+            "switch",
+            "turn_off",
             {"entity_id": ["switch.pilotage_auto"]},
             context=None,
         )
@@ -187,7 +192,8 @@ class TestHandleSetAutoControl:
         await svc._handle_set_auto_control(hass, call)
 
         hass.services.async_call.assert_called_once_with(
-            "switch", "turn_on",
+            "switch",
+            "turn_on",
             {"entity_id": ["switch.grand_pilotage_auto"]},
             context=None,
         )
@@ -198,11 +204,13 @@ class TestHandleSetAutoControl:
         ha_area_registry.async_get = MagicMock(
             return_value=_mock_area_reg(_MockAreaEntry("uuid_salon", "salon"))
         )
-        ha_entity_registry.async_entries_for_area = MagicMock(return_value=[
-            _entry("switch.grand_pilotage_auto"),
-            _entry("switch.petit_pilotage_auto"),
-            _entry("cover.volet", "cover"),
-        ])
+        ha_entity_registry.async_entries_for_area = MagicMock(
+            return_value=[
+                _entry("switch.grand_pilotage_auto"),
+                _entry("switch.petit_pilotage_auto"),
+                _entry("cover.volet", "cover"),
+            ]
+        )
 
         call = MagicMock()
         call.data = {
@@ -228,9 +236,11 @@ class TestHandleSetAutoControl:
         ha_area_registry.async_get = MagicMock(
             return_value=_mock_area_reg(_MockAreaEntry("uuid_salon", "salon"))
         )
-        ha_entity_registry.async_entries_for_area = MagicMock(return_value=[
-            _entry("switch.grand_pilotage_auto"),
-        ])
+        ha_entity_registry.async_entries_for_area = MagicMock(
+            return_value=[
+                _entry("switch.grand_pilotage_auto"),
+            ]
+        )
 
         call = MagicMock()
         call.data = {
@@ -282,9 +292,11 @@ class TestHandleSetAutoControl:
         ha_area_registry.async_get = MagicMock(
             return_value=_mock_area_reg(_MockAreaEntry("uuid_salon", "salon"))
         )
-        ha_entity_registry.async_entries_for_area = MagicMock(return_value=[
-            _entry("switch.grand_pilotage_auto"),
-        ])
+        ha_entity_registry.async_entries_for_area = MagicMock(
+            return_value=[
+                _entry("switch.grand_pilotage_auto"),
+            ]
+        )
 
         call = MagicMock()
         call.data = {
@@ -301,9 +313,7 @@ class TestHandleSetAutoControl:
     @pytest.mark.asyncio
     async def test_area_resolution_unknown_name_skipped(self):
         hass = _make_hass()
-        ha_area_registry.async_get = MagicMock(
-            return_value=_mock_area_reg()
-        )
+        ha_area_registry.async_get = MagicMock(return_value=_mock_area_reg())
         ha_entity_registry.async_entries_for_area = MagicMock()
         ha_entity_registry.async_get = MagicMock(
             return_value=_mock_ent_reg(
@@ -343,6 +353,7 @@ class TestHandleSetAutoControl:
 # Tests filtrage des entity_id fournis explicitement
 # ---------------------------------------------------------------------------
 
+
 class TestFilterProvidedEntityIds:
     """Régression : les entity_id fournis doivent être filtrés sur les
     switches Sunny du registre, avec un warning pour les ignorés (sinon
@@ -356,11 +367,13 @@ class TestFilterProvidedEntityIds:
     @pytest.mark.asyncio
     async def test_foreign_and_unknown_entities_filtered(self):
         hass = _make_hass()
-        ha_entity_registry.async_get = MagicMock(return_value=self._registry(
-            _entry("switch.sunny_a"),
-            _entry("switch.other", "switch", "other_integration"),
-            _entry("cover.volet", "cover"),
-        ))
+        ha_entity_registry.async_get = MagicMock(
+            return_value=self._registry(
+                _entry("switch.sunny_a"),
+                _entry("switch.other", "switch", "other_integration"),
+                _entry("cover.volet", "cover"),
+            )
+        )
 
         call = MagicMock()
         call.data = {
@@ -378,9 +391,11 @@ class TestFilterProvidedEntityIds:
         """Des cibles explicites toutes invalides ne doivent PAS retomber
         sur « tous les switches » : avertissement et no-op."""
         hass = _make_hass()
-        ha_entity_registry.async_get = MagicMock(return_value=self._registry(
-            _entry("switch.sunny_a"),
-        ))
+        ha_entity_registry.async_get = MagicMock(
+            return_value=self._registry(
+                _entry("switch.sunny_a"),
+            )
+        )
 
         call = MagicMock()
         call.data = {"enabled": True, "entity_id": ["switch.ghost"]}
@@ -392,9 +407,11 @@ class TestFilterProvidedEntityIds:
     @pytest.mark.asyncio
     async def test_valid_explicit_target_forwarded(self):
         hass = _make_hass()
-        ha_entity_registry.async_get = MagicMock(return_value=self._registry(
-            _entry("switch.sunny_a"),
-        ))
+        ha_entity_registry.async_get = MagicMock(
+            return_value=self._registry(
+                _entry("switch.sunny_a"),
+            )
+        )
 
         call = MagicMock()
         call.data = {"enabled": True, "entity_id": ["switch.sunny_a"]}
@@ -402,7 +419,8 @@ class TestFilterProvidedEntityIds:
         await svc._handle_set_auto_control(hass, call)
 
         hass.services.async_call.assert_called_once_with(
-            "switch", "turn_on",
+            "switch",
+            "turn_on",
             {"entity_id": ["switch.sunny_a"]},
             context=None,
         )
@@ -462,8 +480,7 @@ class TestRegisterServices:
         svc.async_register_services(hass)
 
         handlers = [
-            c[0][2] for c in hass.services.async_register.call_args_list
-            if c[0][1] == "refresh"
+            c[0][2] for c in hass.services.async_register.call_args_list if c[0][1] == "refresh"
         ]
         assert len(handlers) == 1
 
@@ -503,9 +520,7 @@ class TestHandleSetCloudFactor:
             return True
 
         hass.config_entries.async_update_entry.side_effect = _update
-        hass.config_entries.async_get_entry.side_effect = (
-            lambda eid: coordinators[eid].entry
-        )
+        hass.config_entries.async_get_entry.side_effect = lambda eid: coordinators[eid].entry
 
         call = MagicMock()
         call.data = {"value": 100.0}

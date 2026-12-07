@@ -4,8 +4,6 @@ import sys
 from pathlib import Path
 from unittest.mock import MagicMock
 
-import pytest
-
 SRC = Path(__file__).resolve().parent.parent / "custom_components" / "sunny"
 sys.path.insert(0, str(SRC.parent))
 
@@ -13,6 +11,7 @@ sys.path.insert(0, str(SRC.parent))
 # ---------------------------------------------------------------------------
 # Mocks des modules Home Assistant (import de config_flow uniquement)
 # ---------------------------------------------------------------------------
+
 
 class _MockConfigFlow:
     def __init_subclass__(cls, **kwargs):
@@ -69,10 +68,10 @@ _setup_ha_mocks()
 
 from sunny import config_flow as cfg  # noqa: E402
 
-
 # ---------------------------------------------------------------------------
 # Tests _is_window_name_duplicate
 # ---------------------------------------------------------------------------
+
 
 class TestIsWindowNameDuplicate:
     """Régression : la comparaison doit être insensible à la casse et aux
@@ -112,6 +111,7 @@ class TestIsWindowNameDuplicate:
 # Tests _is_cover_entity_duplicate
 # ---------------------------------------------------------------------------
 
+
 class TestIsCoverEntityDuplicate:
     """Régression : deux fenêtres ne doivent pas partager le même store.
 
@@ -142,6 +142,7 @@ class TestIsCoverEntityDuplicate:
 # ---------------------------------------------------------------------------
 # Tests SunnyOptionsFlow.__init__ (copie profonde des options)
 # ---------------------------------------------------------------------------
+
 
 class TestOptionsFlowDeepCopy:
     """Régression : le flow doit copier profondément entry.options.

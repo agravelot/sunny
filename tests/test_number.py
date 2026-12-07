@@ -14,9 +14,11 @@ sys.path.insert(0, str(SRC))
 # Mocks des modules Home Assistant
 # ---------------------------------------------------------------------------
 
+
 class _MockRestoreEntity:
     async def async_added_to_hass(self) -> None:
         pass
+
     async def async_get_last_state(self):
         return None
 
@@ -32,14 +34,17 @@ class _MockNumberEntity:
     _attr_device_info = None
     _attr_name = None
     _attr_entity_category = None
+
     def async_write_ha_state(self):
         pass
+
     def async_on_remove(self, callback):
         pass
 
 
 class _MockCoordinatorEntity:
     coordinator = None
+
     def __init__(self, coordinator, *args, context=None, **kwargs):
         self.coordinator = coordinator
 
@@ -47,8 +52,10 @@ class _MockCoordinatorEntity:
 class _MockDataUpdateCoordinator:
     def __init__(self, *args, **kwargs):
         pass
+
     async def async_config_entry_first_refresh(self):
         pass
+
     async def async_request_refresh(self):
         pass
 
@@ -130,6 +137,7 @@ def _setup_ha_mocks():
     # Also mock sensor module for fallback_device_info import
     class _MockSensorEntity:
         pass
+
     ha_sensor = MagicMock()
     ha_sensor.SensorEntity = _MockSensorEntity
     ha_sensor.SensorStateClass = MagicMock()
@@ -143,10 +151,10 @@ sys.path.insert(0, str(SRC.parent))
 
 from sunny import number as number_module
 
-
 # ---------------------------------------------------------------------------
 # Fixtures
 # ---------------------------------------------------------------------------
+
 
 @pytest.fixture
 def mock_hass():
@@ -154,9 +162,7 @@ def mock_hass():
     hass.services.async_call = AsyncMock()
     hass.async_create_task = MagicMock()
     hass.config_entries.async_update_entry = MagicMock()
-    hass.config_entries.async_get_entry = MagicMock(return_value=MagicMock(
-        options={"windows": []}
-    ))
+    hass.config_entries.async_get_entry = MagicMock(return_value=MagicMock(options={"windows": []}))
     return hass
 
 
@@ -183,7 +189,11 @@ def device_info():
 @pytest.fixture
 def min_number(mock_coordinator, device_info, mock_hass):
     n = number_module.SunnyMinPositionNumber(
-        mock_coordinator, "Test", 0, "test_id", device_info,
+        mock_coordinator,
+        "Test",
+        0,
+        "test_id",
+        device_info,
     )
     n.hass = mock_hass
     return n
@@ -192,7 +202,11 @@ def min_number(mock_coordinator, device_info, mock_hass):
 @pytest.fixture
 def max_number(mock_coordinator, device_info, mock_hass):
     n = number_module.SunnyMaxPositionNumber(
-        mock_coordinator, "Test", 0, "test_id", device_info,
+        mock_coordinator,
+        "Test",
+        0,
+        "test_id",
+        device_info,
     )
     n.hass = mock_hass
     return n
@@ -201,7 +215,11 @@ def max_number(mock_coordinator, device_info, mock_hass):
 @pytest.fixture
 def max_illumination_number(mock_coordinator, device_info, mock_hass):
     n = number_module.SunnyMaxIlluminationNumber(
-        mock_coordinator, "Test", 0, "test_id", device_info,
+        mock_coordinator,
+        "Test",
+        0,
+        "test_id",
+        device_info,
     )
     n.hass = mock_hass
     return n
@@ -210,6 +228,7 @@ def max_illumination_number(mock_coordinator, device_info, mock_hass):
 # ---------------------------------------------------------------------------
 # Tests SunnyMinPositionNumber
 # ---------------------------------------------------------------------------
+
 
 class TestSunnyMinPositionNumber:
     def test_creation(self, min_number):
@@ -229,15 +248,11 @@ class TestSunnyMinPositionNumber:
         assert min_number.native_value == 0.0
 
     def test_native_value_from_options(self, min_number, mock_coordinator):
-        mock_coordinator.entry.options = {
-            "windows": [{"name": "Test", "min_position": 30}]
-        }
+        mock_coordinator.entry.options = {"windows": [{"name": "Test", "min_position": 30}]}
         assert min_number.native_value == 30.0
 
     def test_native_value_out_of_range(self, min_number, mock_coordinator):
-        mock_coordinator.entry.options = {
-            "windows": []
-        }
+        mock_coordinator.entry.options = {"windows": []}
         assert min_number.native_value == 0.0
 
     @pytest.mark.asyncio
@@ -254,6 +269,7 @@ class TestSunnyMinPositionNumber:
 # Tests SunnyMaxPositionNumber
 # ---------------------------------------------------------------------------
 
+
 class TestSunnyMaxPositionNumber:
     def test_creation(self, max_number):
         assert max_number._attr_name == "Test Position max"
@@ -266,9 +282,7 @@ class TestSunnyMaxPositionNumber:
         assert max_number.native_value == 100.0
 
     def test_native_value_from_options(self, max_number, mock_coordinator):
-        mock_coordinator.entry.options = {
-            "windows": [{"name": "Test", "max_position": 80}]
-        }
+        mock_coordinator.entry.options = {"windows": [{"name": "Test", "max_position": 80}]}
         assert max_number.native_value == 80.0
 
     @pytest.mark.asyncio
@@ -285,16 +299,14 @@ class TestSunnyMaxPositionNumber:
 # Tests SunnyMaxIlluminationNumber
 # ---------------------------------------------------------------------------
 
+
 class TestSunnyMaxIlluminationNumber:
     def test_creation(self, max_illumination_number):
         assert max_illumination_number._attr_name == "Test Ensoleillement max"
         assert max_illumination_number._attr_has_entity_name is True
 
     def test_unique_id(self, max_illumination_number):
-        assert (
-            max_illumination_number._attr_unique_id
-            == "test_entry_test_id_Test_max_illumination"
-        )
+        assert max_illumination_number._attr_unique_id == "test_entry_test_id_Test_max_illumination"
 
     def test_native_min_max_step(self, max_illumination_number):
         assert max_illumination_number._attr_native_min_value == 0
@@ -306,9 +318,7 @@ class TestSunnyMaxIlluminationNumber:
         assert max_illumination_number.native_value == 30.0
 
     def test_native_value_from_options(self, max_illumination_number, mock_coordinator):
-        mock_coordinator.entry.options = {
-            "windows": [{"name": "Test", "max_illumination": 40}]
-        }
+        mock_coordinator.entry.options = {"windows": [{"name": "Test", "max_illumination": 40}]}
         assert max_illumination_number.native_value == 40.0
 
     @pytest.mark.asyncio
