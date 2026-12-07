@@ -26,7 +26,7 @@ jobs:
     steps:
       - uses: actions/checkout@v4
       - name: Hassfest validation
-        uses: docker://ghcr.io/home-assistant/hassfest@sha256:fde7847abc1fcbd73ca89b69b11b2d0335111fd001d6e5c03770d4a098ebd761
+        uses: docker://ghcr.io/home-assistant/hassfest@sha256:d39db55bc81232a76e262bfbbcd5779f9f5d96b8f9414b17f073cbc5f970ee07
 
   test:
     runs-on: sunny-set
