@@ -11,9 +11,9 @@ from homeassistant.const import PERCENTAGE
 from homeassistant.core import HomeAssistant, callback
 from homeassistant.helpers import device_registry as dr
 from homeassistant.helpers import entity_registry as er
-from homeassistant.helpers.event import async_track_entity_registry_updated_event
 from homeassistant.helpers.device_registry import DeviceInfo
 from homeassistant.helpers.entity_platform import AddEntitiesCallback
+from homeassistant.helpers.event import async_track_entity_registry_updated_event
 from homeassistant.helpers.update_coordinator import CoordinatorEntity
 
 from .const import DOMAIN
@@ -115,9 +115,7 @@ async def async_setup_entry(
         cover_entity_id = win.get("cover_entity", "")
 
         if cover_entity_id:
-            device_info = await resolve_cover_device(
-                hass, entry, cover_entity_id, name
-            )
+            device_info = await resolve_cover_device(hass, entry, cover_entity_id, name)
             if device_info is None:
                 pending_covers.add(cover_entity_id)
                 continue
@@ -131,14 +129,13 @@ async def async_setup_entry(
         entities.extend(_create_window_entities(coordinator, name, window_id, device_info))
 
     if pending_covers:
+
         @callback
         def _on_cover_registered(event):
             entity_id = event.data.get("entity_id")
             if entity_id in pending_covers:
                 pending_covers.discard(entity_id)
-                hass.async_create_task(
-                    hass.config_entries.async_reload(entry.entry_id)
-                )
+                hass.async_create_task(hass.config_entries.async_reload(entry.entry_id))
 
         entry.async_on_unload(
             async_track_entity_registry_updated_event(
@@ -165,7 +162,9 @@ class SunnyBaseSensor(CoordinatorEntity, SensorEntity):
         super().__init__(coordinator)
         self._window_name = window_name
         self._window_id = window_id
-        self._attr_unique_id = f"{coordinator.entry.entry_id}_{window_id}_{window_name}_{sensor_type}"
+        self._attr_unique_id = (
+            f"{coordinator.entry.entry_id}_{window_id}_{window_name}_{sensor_type}"
+        )
         self._attr_device_info = device_info
 
     async def async_added_to_hass(self) -> None:

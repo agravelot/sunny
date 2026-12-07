@@ -19,9 +19,7 @@ async def async_remove_config_entry_device(
 ) -> bool:
     """Autorise la suppression des devices Sunny dépourvus d'entités (orphelins)."""
     ent_reg = er.async_get(hass)
-    return not er.async_entries_for_device(
-        ent_reg, device_entry.id, include_disabled_entities=True
-    )
+    return not er.async_entries_for_device(ent_reg, device_entry.id, include_disabled_entities=True)
 
 
 async def async_setup(hass: HomeAssistant, config: dict) -> bool:
@@ -71,10 +69,16 @@ def _migrate_screen_to_obstacles(entry: ConfigEntry) -> dict | None:
         sh = win.pop("screen_height", None)
         obstacles = list(win.get("obstacles", []))
         if sd is not None and sd > 0:
-            obstacles.append({
-                "x1": -10000, "y1": sd, "z1": 0,
-                "x2": 10000,  "y2": sd + 0.01, "z2": sh or 1.0,
-            })
+            obstacles.append(
+                {
+                    "x1": -10000,
+                    "y1": sd,
+                    "z1": 0,
+                    "x2": 10000,
+                    "y2": sd + 0.01,
+                    "z2": sh or 1.0,
+                }
+            )
             migrated = True
         win["obstacles"] = obstacles
         windows[idx] = win

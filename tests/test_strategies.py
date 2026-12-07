@@ -38,14 +38,18 @@ def _no_sun_data(**kw) -> dict:
 # _lit_at_cover_position
 # -----------------------------------------------------------------------
 
+
 class TestLitAtCoverPosition:
     def test_behind(self):
         assert strategies._lit_at_cover_position({"behind": True}, 100) == 0.0
 
     def test_all_shadowed(self):
-        assert strategies._lit_at_cover_position(
-            {"behind": False, "lit_pct": 0.0, "obstacles": []}, 100
-        ) == 0.0
+        assert (
+            strategies._lit_at_cover_position(
+                {"behind": False, "lit_pct": 0.0, "obstacles": []}, 100
+            )
+            == 0.0
+        )
 
     def test_open_full_sun(self):
         data = _full_sun_data()
@@ -88,10 +92,16 @@ class TestLitAtCoverPosition:
         data = _full_sun_data(
             solar_altitude=30,
             gamma=0.0,
-            obstacles=[{
-                "x1": -10000, "y1": 3, "z1": 0,
-                "x2": 10000, "y2": 3.001, "z2": 2,
-            }],
+            obstacles=[
+                {
+                    "x1": -10000,
+                    "y1": 3,
+                    "z1": 0,
+                    "x2": 10000,
+                    "y2": 3.001,
+                    "z2": 2,
+                }
+            ],
         )
         lit = strategies._lit_at_cover_position(data, 100)
         assert lit < 100
@@ -121,21 +131,21 @@ class TestLitAtCoverPosition:
 # search_cover_position
 # -----------------------------------------------------------------------
 
+
 class TestSearchCoverPosition:
     def test_behind(self):
-        assert strategies.search_cover_position(
-            {"behind": True, "lit_pct": 0}, 30.0
-        ) == 100
+        assert strategies.search_cover_position({"behind": True, "lit_pct": 0}, 30.0) == 100
 
     def test_all_shadowed(self):
-        assert strategies.search_cover_position(
-            {"behind": False, "lit_pct": 0.0, "obstacles": []}, 30.0
-        ) == 100
+        assert (
+            strategies.search_cover_position(
+                {"behind": False, "lit_pct": 0.0, "obstacles": []}, 30.0
+            )
+            == 100
+        )
 
     def test_no_lit(self):
-        assert strategies.search_cover_position(
-            _no_sun_data(), 30.0
-        ) == 100
+        assert strategies.search_cover_position(_no_sun_data(), 30.0) == 100
 
     def test_even_closed_is_enough(self):
         """Même fermé, assez de lumière (cas rare)."""
@@ -144,8 +154,12 @@ class TestSearchCoverPosition:
         # We need data where closed position still gives enough light
         # Let's use tilt_threshold=0 and very low wall shadow
         data = _full_sun_data(
-            lit_pct=10.0, d_lat=0.9, d_vert=0.8,
-            tilt_threshold=0, window_width=2.0, window_height=1.5,
+            lit_pct=10.0,
+            d_lat=0.9,
+            d_vert=0.8,
+            tilt_threshold=0,
+            window_width=2.0,
+            window_height=1.5,
         )
         # lit at cover_pos=0: y_cover = 1.5*1.0 = 1.5
         # lit_top = max(0.8, 1.5) = 1.5
@@ -154,7 +168,9 @@ class TestSearchCoverPosition:
         # So this won't return 0 either.
         # We need a scenario where d_vert=0, sans obstacle, etc.
         data = _full_sun_data(
-            lit_pct=10, d_lat=0, d_vert=0,
+            lit_pct=10,
+            d_lat=0,
+            d_vert=0,
             tilt_threshold=0,
         )
         # With tilt_threshold=0: y_cover = 1.5*1.0 = 1.5
@@ -199,14 +215,15 @@ class TestSearchCoverPosition:
 
 class TestSearchCoverPositionMax:
     def test_behind(self):
-        assert strategies.search_cover_position_max(
-            {"behind": True, "lit_pct": 0}, 30.0
-        ) == 100
+        assert strategies.search_cover_position_max({"behind": True, "lit_pct": 0}, 30.0) == 100
 
     def test_all_shadowed(self):
-        assert strategies.search_cover_position_max(
-            {"behind": False, "lit_pct": 0.0, "obstacles": []}, 30.0
-        ) == 100
+        assert (
+            strategies.search_cover_position_max(
+                {"behind": False, "lit_pct": 0.0, "obstacles": []}, 30.0
+            )
+            == 100
+        )
 
     def test_no_lit(self):
         assert strategies.search_cover_position_max(_no_sun_data(), 30.0) == 100
@@ -235,6 +252,7 @@ class TestSearchCoverPositionMax:
 # Bloc à tester
 # -----------------------------------------------------------------------
 
+
 class TestBlockAllStrategy:
     def test_behind(self):
         s = strategies.BlockAllStrategy()
@@ -259,11 +277,18 @@ class TestBlockAllStrategy:
     def test_partial_sun(self):
         s = strategies.BlockAllStrategy()
         data = _full_sun_data(
-            solar_altitude=30, gamma=0.0,
-            obstacles=[{
-                "x1": -10000, "y1": 2, "z1": 0,
-                "x2": 10000, "y2": 2.001, "z2": 1.5,
-            }],
+            solar_altitude=30,
+            gamma=0.0,
+            obstacles=[
+                {
+                    "x1": -10000,
+                    "y1": 2,
+                    "z1": 0,
+                    "x2": 10000,
+                    "y2": 2.001,
+                    "z2": 1.5,
+                }
+            ],
         )
         pos = s.compute_position(data)
         assert 0 <= pos <= 100  # position intermédiaire
@@ -377,8 +402,10 @@ class TestTemperatureGuardStrategy:
     def test_custom_thresholds(self):
         s = strategies.TemperatureGuardStrategy()
         data = _full_sun_data(
-            temperature=26, lit_pct=15,
-            temp_threshold=25.0, lit_threshold=10.0,
+            temperature=26,
+            lit_pct=15,
+            temp_threshold=25.0,
+            lit_threshold=10.0,
         )
         pos = s.compute_position(data)
         assert pos == 0  # hot+sunny -> block_all
@@ -386,12 +413,20 @@ class TestTemperatureGuardStrategy:
     def test_hot_with_obstacle(self):
         s = strategies.TemperatureGuardStrategy()
         data = _full_sun_data(
-            temperature=30, lit_pct=40,
-            solar_altitude=30, gamma=0.0,
-            obstacles=[{
-                "x1": -10000, "y1": 2, "z1": 0,
-                "x2": 10000, "y2": 2.001, "z2": 1.0,
-            }],
+            temperature=30,
+            lit_pct=40,
+            solar_altitude=30,
+            gamma=0.0,
+            obstacles=[
+                {
+                    "x1": -10000,
+                    "y1": 2,
+                    "z1": 0,
+                    "x2": 10000,
+                    "y2": 2.001,
+                    "z2": 1.0,
+                }
+            ],
         )
         pos = s.compute_position(data)
         assert 0 <= pos <= 100
@@ -507,65 +542,138 @@ class TestAlwaysOpenStrategy:
 # LuxTarget
 # -----------------------------------------------------------------------
 
+
 class TestLuxTargetStrategy:
     def test_lux_above_high_closes(self):
         s = strategies.LuxTargetStrategy()
-        data = {"lux_value": 6000, "current_position": 50, "lux_high": 5000, "lux_low": 3000, "lux_step": 10}
+        data = {
+            "lux_value": 6000,
+            "current_position": 50,
+            "lux_high": 5000,
+            "lux_low": 3000,
+            "lux_step": 10,
+        }
         assert s.compute_position(data) == 40
 
     def test_lux_below_low_opens(self):
         s = strategies.LuxTargetStrategy()
-        data = {"lux_value": 2000, "current_position": 50, "lux_high": 5000, "lux_low": 3000, "lux_step": 10}
+        data = {
+            "lux_value": 2000,
+            "current_position": 50,
+            "lux_high": 5000,
+            "lux_low": 3000,
+            "lux_step": 10,
+        }
         assert s.compute_position(data) == 60
 
     def test_lux_in_deadzone_unchanged(self):
         s = strategies.LuxTargetStrategy()
-        data = {"lux_value": 4000, "current_position": 50, "lux_high": 5000, "lux_low": 3000, "lux_step": 10}
+        data = {
+            "lux_value": 4000,
+            "current_position": 50,
+            "lux_high": 5000,
+            "lux_low": 3000,
+            "lux_step": 10,
+        }
         assert s.compute_position(data) == 50
 
     def test_lux_none_unchanged(self):
         s = strategies.LuxTargetStrategy()
-        data = {"lux_value": None, "current_position": 50, "lux_high": 5000, "lux_low": 3000, "lux_step": 10}
+        data = {
+            "lux_value": None,
+            "current_position": 50,
+            "lux_high": 5000,
+            "lux_low": 3000,
+            "lux_step": 10,
+        }
         assert s.compute_position(data) == 50
 
     def test_already_closed_stays_closed(self):
         s = strategies.LuxTargetStrategy()
-        data = {"lux_value": 6000, "current_position": 0, "lux_high": 5000, "lux_low": 3000, "lux_step": 10}
+        data = {
+            "lux_value": 6000,
+            "current_position": 0,
+            "lux_high": 5000,
+            "lux_low": 3000,
+            "lux_step": 10,
+        }
         assert s.compute_position(data) == 0
 
     def test_already_open_stays_open(self):
         s = strategies.LuxTargetStrategy()
-        data = {"lux_value": 2000, "current_position": 100, "lux_high": 5000, "lux_low": 3000, "lux_step": 10}
+        data = {
+            "lux_value": 2000,
+            "current_position": 100,
+            "lux_high": 5000,
+            "lux_low": 3000,
+            "lux_step": 10,
+        }
         assert s.compute_position(data) == 100
 
     def test_clamp_near_zero(self):
         s = strategies.LuxTargetStrategy()
-        data = {"lux_value": 6000, "current_position": 5, "lux_high": 5000, "lux_low": 3000, "lux_step": 10}
+        data = {
+            "lux_value": 6000,
+            "current_position": 5,
+            "lux_high": 5000,
+            "lux_low": 3000,
+            "lux_step": 10,
+        }
         assert s.compute_position(data) == 0
 
     def test_clamp_near_hundred(self):
         s = strategies.LuxTargetStrategy()
-        data = {"lux_value": 2000, "current_position": 95, "lux_high": 5000, "lux_low": 3000, "lux_step": 10}
+        data = {
+            "lux_value": 2000,
+            "current_position": 95,
+            "lux_high": 5000,
+            "lux_low": 3000,
+            "lux_step": 10,
+        }
         assert s.compute_position(data) == 100
 
     def test_custom_step(self):
         s = strategies.LuxTargetStrategy()
-        data = {"lux_value": 6000, "current_position": 50, "lux_high": 5000, "lux_low": 3000, "lux_step": 20}
+        data = {
+            "lux_value": 6000,
+            "current_position": 50,
+            "lux_high": 5000,
+            "lux_low": 3000,
+            "lux_step": 20,
+        }
         assert s.compute_position(data) == 30
 
     def test_custom_thresholds(self):
         s = strategies.LuxTargetStrategy()
-        data = {"lux_value": 900, "current_position": 50, "lux_high": 1000, "lux_low": 500, "lux_step": 10}
+        data = {
+            "lux_value": 900,
+            "current_position": 50,
+            "lux_high": 1000,
+            "lux_low": 500,
+            "lux_step": 10,
+        }
         assert s.compute_position(data) == 50  # dans la zone morte [500, 1000]
 
     def test_at_exact_high_boundary(self):
         s = strategies.LuxTargetStrategy()
-        data = {"lux_value": 5000, "current_position": 50, "lux_high": 5000, "lux_low": 3000, "lux_step": 10}
+        data = {
+            "lux_value": 5000,
+            "current_position": 50,
+            "lux_high": 5000,
+            "lux_low": 3000,
+            "lux_step": 10,
+        }
         assert s.compute_position(data) == 50  # lux == high → dans la zone morte
 
     def test_at_exact_low_boundary(self):
         s = strategies.LuxTargetStrategy()
-        data = {"lux_value": 3000, "current_position": 50, "lux_high": 5000, "lux_low": 3000, "lux_step": 10}
+        data = {
+            "lux_value": 3000,
+            "current_position": 50,
+            "lux_high": 5000,
+            "lux_low": 3000,
+            "lux_step": 10,
+        }
         assert s.compute_position(data) == 50  # lux == low → dans la zone morte
 
     def test_defaults_applied(self):
@@ -582,6 +690,7 @@ class TestLuxTargetStrategy:
 # -----------------------------------------------------------------------
 # Registre
 # -----------------------------------------------------------------------
+
 
 class TestRegistry:
     def test_strategies_dict(self):
@@ -601,7 +710,9 @@ class TestRegistry:
 
     def test_strategy_options(self):
         assert "block_all" in strategies.STRATEGY_OPTIONS
-        assert strategies.STRATEGY_OPTIONS["block_all"] == "Bloquer tout soleil direct (été/canicule)"
+        assert (
+            strategies.STRATEGY_OPTIONS["block_all"] == "Bloquer tout soleil direct (été/canicule)"
+        )
 
     def test_get_strategy(self):
         s = strategies.get_strategy("block_all")
@@ -660,6 +771,7 @@ class TestReliefAngleBehind:
 # -----------------------------------------------------------------------
 # LuxTargetGlareStrategy
 # -----------------------------------------------------------------------
+
 
 class TestLuxTargetGlareStrategy:
     """Tests pour la stratégie lux_target_glare (anti-éblouissement)."""
@@ -729,6 +841,7 @@ class TestLuxTargetGlareStrategy:
 # compute_glare_flags
 # -----------------------------------------------------------------------
 
+
 class TestComputeGlareFlags:
     """Tests pour le calcul des flags can_open / can_close.
 
@@ -736,9 +849,7 @@ class TestComputeGlareFlags:
     """
 
     def test_singleton_group_open_and_close(self):
-        flags = strategies.compute_glare_flags(
-            [["A"]], {"A": 0}, {"A": True}, {"A": True}
-        )
+        flags = strategies.compute_glare_flags([["A"]], {"A": 0}, {"A": True}, {"A": True})
         assert flags["A"] == {"can_open": True, "can_close": True}
 
     def test_tier0_opens_first_tier1_blocked(self):
@@ -792,6 +903,7 @@ class TestComputeGlareFlags:
 # -----------------------------------------------------------------------
 # Atténuation nuageuse
 # -----------------------------------------------------------------------
+
 
 class TestCloudFraction:
     def test_cloud_coverage_priority(self):

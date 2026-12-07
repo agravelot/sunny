@@ -155,9 +155,9 @@ def _build_shadow_mask(data: dict) -> list[list[bool]]:
     gamma = data.get("gamma", 0.0)
     h = data.get("solar_altitude", 0.0)
 
-    R = 100
-    nx = max(1, int(W * R))
-    nz = max(1, int(Hw * R))
+    resolution = 100
+    nx = max(1, int(W * resolution))
+    nz = max(1, int(Hw * resolution))
 
     g_rad = math.radians(gamma)
     h_rad = math.radians(h)
@@ -381,7 +381,7 @@ class ThresholdStrategy(BaseStrategy):
         low = data.get("strategy_low", 20.0)
         lit_pct = data.get("lit_pct", 0)
         if lit_pct >= high:
-            return 0   # fermé
+            return 0  # fermé
         if lit_pct <= low:
             return 100  # ouvert
         # zone intermédiaire : interpolation linéaire

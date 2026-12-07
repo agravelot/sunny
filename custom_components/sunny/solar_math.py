@@ -22,8 +22,12 @@ def horizon_dip(altitude_m: float) -> float:
 
 
 def _ray_box_intersect(
-    px: float, py: float, pz: float,
-    dx: float, dy: float, dz: float,
+    px: float,
+    py: float,
+    pz: float,
+    dx: float,
+    dy: float,
+    dz: float,
     obs: dict,
 ) -> bool:
     """Intersection rayon-boîte alignée (slab method).
@@ -70,7 +74,9 @@ def _ray_box_intersect(
 
     # <= et non < : une boîte d'épaisseur nulle (x1==x2, ex. mur en retour)
     # donne t_near == t_far ; l'inégalité stricte l'ignorait silencieusement.
-    return t_near <= t_far and t_near > 0.0  # t_near > 0 exclut les obstacles attachés à la façade (ailes)
+    return (
+        t_near <= t_far and t_near > 0.0
+    )  # t_near > 0 exclut les obstacles attachés à la façade (ailes)
 
 
 def _normalize_obstacle(obs: dict) -> dict:
@@ -145,17 +151,19 @@ def compute_window(
     d_lat = max(0.0, e * math.tan(abs(g_rad)))
     d_vert = max(0.0, e * math.tan(d2r(max(hp, 0.0))))
 
-    result.update({
-        "hp": hp,
-        "theta": theta,
-        "d_lat": d_lat,
-        "d_vert": d_vert,
-    })
+    result.update(
+        {
+            "hp": hp,
+            "theta": theta,
+            "d_lat": d_lat,
+            "d_vert": d_vert,
+        }
+    )
 
     # Discrétisation proportionnelle à la taille de la fenêtre
-    R = 100  # pts/m
-    nx = max(1, int(W * R))
-    nz = max(1, int(Hw * R))
+    resolution = 100  # pts/m
+    nx = max(1, int(W * resolution))
+    nz = max(1, int(Hw * resolution))
 
     # Direction du rayon vers le soleil depuis l'origine (0,0,0)
     dir_x = math.sin(g_rad) * math.cos(h_rad)
@@ -190,9 +198,11 @@ def compute_window(
     lit_area = lit_count * cell_area
     pct = (lit_count / (nx * nz) * 100.0) if (nx * nz) > 0 else 0.0
 
-    result.update({
-        "lit_area_m2": lit_area,
-        "lit_pct": round(pct, 1),
-    })
+    result.update(
+        {
+            "lit_area_m2": lit_area,
+            "lit_pct": round(pct, 1),
+        }
+    )
 
     return result

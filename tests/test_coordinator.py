@@ -1,7 +1,7 @@
 """Tests unitaires pour _resolve_lux_sensors et _compute_lux_target_position du coordinateur."""
 
 import sys
-from datetime import datetime, timedelta, timezone
+from datetime import UTC, datetime, timedelta, timezone
 from pathlib import Path
 from unittest.mock import MagicMock, patch
 
@@ -15,17 +15,21 @@ sys.path.insert(0, str(SRC.parent))
 # Mocks des modules Home Assistant
 # ---------------------------------------------------------------------------
 
+
 class _MockDataUpdateCoordinator:
     def __init__(self, *args, **kwargs):
         self.update_interval = kwargs.get("update_interval")
+
     async def async_config_entry_first_refresh(self):
         pass
+
     async def async_request_refresh(self):
         pass
 
 
 class _MockCoordinatorEntity:
     coordinator = None
+
     def __init__(self, coordinator, *args, context=None, **kwargs):
         self.coordinator = coordinator
 
@@ -66,12 +70,14 @@ _setup_ha_mocks()
 
 import sunny.coordinator as coordinator_module
 
-
 # ---------------------------------------------------------------------------
 # Fixtures
 # ---------------------------------------------------------------------------
 
-def _make_mock_entity(entity_id, domain, area_id, device_class, original_device_class, disabled, device_id=None):
+
+def _make_mock_entity(
+    entity_id, domain, area_id, device_class, original_device_class, disabled, device_id=None
+):
     """Crée un mock EntityEntry."""
     entity = MagicMock()
     entity.entity_id = entity_id
@@ -113,6 +119,7 @@ def coordinator_instance(mock_hass):
 # Tests _resolve_lux_sensors
 # ---------------------------------------------------------------------------
 
+
 class TestNoPolling:
     """Le coordinateur ne doit plus poller : refresh uniquement via service."""
 
@@ -152,8 +159,12 @@ class TestResolveLuxSensors:
 
     def test_finds_sensor_by_area_and_original_device_class(self, coordinator_instance, mock_hass):
         entity = _make_mock_entity(
-            "sensor.salon_lux", "sensor", "salon",
-            device_class=None, original_device_class="illuminance", disabled=False,
+            "sensor.salon_lux",
+            "sensor",
+            "salon",
+            device_class=None,
+            original_device_class="illuminance",
+            disabled=False,
         )
         ent_reg = _mock_entity_registry([entity])
 
@@ -163,8 +174,12 @@ class TestResolveLuxSensors:
 
     def test_finds_sensor_by_area_and_user_device_class(self, coordinator_instance, mock_hass):
         entity = _make_mock_entity(
-            "sensor.salon_lux", "sensor", "salon",
-            device_class="illuminance", original_device_class="illuminance", disabled=False,
+            "sensor.salon_lux",
+            "sensor",
+            "salon",
+            device_class="illuminance",
+            original_device_class="illuminance",
+            disabled=False,
         )
         ent_reg = _mock_entity_registry([entity])
 
@@ -174,8 +189,12 @@ class TestResolveLuxSensors:
 
     def test_ignores_sensor_with_wrong_area(self, coordinator_instance, mock_hass):
         entity = _make_mock_entity(
-            "sensor.bureau_lux", "sensor", "bureau",
-            device_class=None, original_device_class="illuminance", disabled=False,
+            "sensor.bureau_lux",
+            "sensor",
+            "bureau",
+            device_class=None,
+            original_device_class="illuminance",
+            disabled=False,
         )
         ent_reg = _mock_entity_registry([entity])
 
@@ -185,8 +204,12 @@ class TestResolveLuxSensors:
 
     def test_ignores_sensor_with_wrong_device_class(self, coordinator_instance, mock_hass):
         entity = _make_mock_entity(
-            "sensor.salon_temp", "sensor", "salon",
-            device_class="temperature", original_device_class="temperature", disabled=False,
+            "sensor.salon_temp",
+            "sensor",
+            "salon",
+            device_class="temperature",
+            original_device_class="temperature",
+            disabled=False,
         )
         ent_reg = _mock_entity_registry([entity])
 
@@ -196,8 +219,12 @@ class TestResolveLuxSensors:
 
     def test_ignores_user_overridden_device_class(self, coordinator_instance, mock_hass):
         entity = _make_mock_entity(
-            "sensor.salon_lux", "sensor", "salon",
-            device_class="temperature", original_device_class="illuminance", disabled=False,
+            "sensor.salon_lux",
+            "sensor",
+            "salon",
+            device_class="temperature",
+            original_device_class="illuminance",
+            disabled=False,
         )
         ent_reg = _mock_entity_registry([entity])
 
@@ -207,8 +234,12 @@ class TestResolveLuxSensors:
 
     def test_ignores_disabled_sensor(self, coordinator_instance, mock_hass):
         entity = _make_mock_entity(
-            "sensor.salon_lux", "sensor", "salon",
-            device_class=None, original_device_class="illuminance", disabled=True,
+            "sensor.salon_lux",
+            "sensor",
+            "salon",
+            device_class=None,
+            original_device_class="illuminance",
+            disabled=True,
         )
         ent_reg = _mock_entity_registry([entity])
 
@@ -218,8 +249,12 @@ class TestResolveLuxSensors:
 
     def test_ignores_non_sensor_entity(self, coordinator_instance, mock_hass):
         entity = _make_mock_entity(
-            "binary_sensor.salon_lux", "binary_sensor", "salon",
-            device_class=None, original_device_class="illuminance", disabled=False,
+            "binary_sensor.salon_lux",
+            "binary_sensor",
+            "salon",
+            device_class=None,
+            original_device_class="illuminance",
+            disabled=False,
         )
         ent_reg = _mock_entity_registry([entity])
 
@@ -229,12 +264,20 @@ class TestResolveLuxSensors:
 
     def test_multiple_sensors_in_same_area(self, coordinator_instance, mock_hass):
         e1 = _make_mock_entity(
-            "sensor.salon_lux_1", "sensor", "salon",
-            device_class=None, original_device_class="illuminance", disabled=False,
+            "sensor.salon_lux_1",
+            "sensor",
+            "salon",
+            device_class=None,
+            original_device_class="illuminance",
+            disabled=False,
         )
         e2 = _make_mock_entity(
-            "sensor.salon_lux_2", "sensor", "salon",
-            device_class="illuminance", original_device_class="illuminance", disabled=False,
+            "sensor.salon_lux_2",
+            "sensor",
+            "salon",
+            device_class="illuminance",
+            original_device_class="illuminance",
+            disabled=False,
         )
         ent_reg = _mock_entity_registry([e1, e2])
 
@@ -244,8 +287,12 @@ class TestResolveLuxSensors:
 
     def test_finds_sensor_via_device_area(self, coordinator_instance, mock_hass):
         entity = _make_mock_entity(
-            "sensor.z2m_lux", "sensor", None,
-            device_class=None, original_device_class="illuminance", disabled=False,
+            "sensor.z2m_lux",
+            "sensor",
+            None,
+            device_class=None,
+            original_device_class="illuminance",
+            disabled=False,
             device_id="dev_abcd1234",
         )
         ent_reg = _mock_entity_registry([entity])
@@ -263,8 +310,12 @@ class TestResolveLuxSensors:
 
     def test_entity_with_neither_area_nor_device_area(self, coordinator_instance, mock_hass):
         entity = _make_mock_entity(
-            "sensor.z2m_lux", "sensor", None,
-            device_class=None, original_device_class="illuminance", disabled=False,
+            "sensor.z2m_lux",
+            "sensor",
+            None,
+            device_class=None,
+            original_device_class="illuminance",
+            disabled=False,
             device_id="dev_abcd1234",
         )
         ent_reg = _mock_entity_registry([entity])
@@ -282,8 +333,12 @@ class TestResolveLuxSensors:
 
     def test_entity_area_takes_priority_over_device_area(self, coordinator_instance, mock_hass):
         entity = _make_mock_entity(
-            "sensor.z2m_lux", "sensor", "salon",
-            device_class=None, original_device_class="illuminance", disabled=False,
+            "sensor.z2m_lux",
+            "sensor",
+            "salon",
+            device_class=None,
+            original_device_class="illuminance",
+            disabled=False,
             device_id="dev_abcd1234",
         )
         ent_reg = _mock_entity_registry([entity])
@@ -304,6 +359,7 @@ class TestResolveLuxSensors:
 # Tests _compute_lux_target_position — stale detection
 # ---------------------------------------------------------------------------
 
+
 def _make_mock_state(state_value, last_changed, last_updated, attributes=None):
     """Crée un mock State."""
     st = MagicMock()
@@ -317,14 +373,18 @@ def _make_mock_state(state_value, last_changed, last_updated, attributes=None):
 class TestComputeLuxTargetStale:
     """Tests pour la détection stale dans _compute_lux_target_position."""
 
-    NOW = datetime(2026, 7, 25, 18, 40, 0, tzinfo=timezone.utc)
+    NOW = datetime(2026, 7, 25, 18, 40, 0, tzinfo=UTC)
 
     def test_sensor_used_when_cover_moved_over_60s_ago(self, coordinator_instance, mock_hass):
         cover_last_changed = self.NOW - timedelta(seconds=120)
         sensor_last_updated = self.NOW - timedelta(hours=4)
 
-        cover_state = _make_mock_state("open", cover_last_changed, cover_last_changed, {"current_position": 31})
-        sensor_state = _make_mock_state("0", sensor_last_updated, sensor_last_updated, {"device_class": "illuminance"})
+        cover_state = _make_mock_state(
+            "open", cover_last_changed, cover_last_changed, {"current_position": 31}
+        )
+        sensor_state = _make_mock_state(
+            "0", sensor_last_updated, sensor_last_updated, {"device_class": "illuminance"}
+        )
 
         mock_hass.states.get.side_effect = lambda eid: {
             "cover.test": cover_state,
@@ -353,8 +413,12 @@ class TestComputeLuxTargetStale:
         cover_last_changed = self.NOW - timedelta(seconds=30)
         sensor_last_updated = self.NOW - timedelta(hours=4)
 
-        cover_state = _make_mock_state("open", cover_last_changed, cover_last_changed, {"current_position": 31})
-        sensor_state = _make_mock_state("0", sensor_last_updated, sensor_last_updated, {"device_class": "illuminance"})
+        cover_state = _make_mock_state(
+            "open", cover_last_changed, cover_last_changed, {"current_position": 31}
+        )
+        sensor_state = _make_mock_state(
+            "0", sensor_last_updated, sensor_last_updated, {"device_class": "illuminance"}
+        )
 
         mock_hass.states.get.side_effect = lambda eid: {
             "cover.test": cover_state,
@@ -384,8 +448,12 @@ class TestComputeLuxTargetStale:
         cover_last_changed = self.NOW - timedelta(seconds=60)
         sensor_last_updated = self.NOW - timedelta(hours=4)
 
-        cover_state = _make_mock_state("open", cover_last_changed, cover_last_changed, {"current_position": 31})
-        sensor_state = _make_mock_state("0", sensor_last_updated, sensor_last_updated, {"device_class": "illuminance"})
+        cover_state = _make_mock_state(
+            "open", cover_last_changed, cover_last_changed, {"current_position": 31}
+        )
+        sensor_state = _make_mock_state(
+            "0", sensor_last_updated, sensor_last_updated, {"device_class": "illuminance"}
+        )
 
         mock_hass.states.get.side_effect = lambda eid: {
             "cover.test": cover_state,
@@ -416,6 +484,7 @@ class TestComputeLuxTargetStale:
 # Tests _compute_lux_target_position — snapshot stable pendant le mouvement
 # ---------------------------------------------------------------------------
 
+
 class TestComputeLuxTargetPreviousDesired:
     """Régression : fallback sur la position désirée précédente.
 
@@ -425,7 +494,7 @@ class TestComputeLuxTargetPreviousDesired:
     position d'arrêt et le switch désactive le pilotage auto à tort.
     """
 
-    NOW = datetime(2026, 7, 25, 18, 40, 0, tzinfo=timezone.utc)
+    NOW = datetime(2026, 7, 25, 18, 40, 0, tzinfo=UTC)
 
     def _win(self, sensors):
         return {
@@ -438,9 +507,13 @@ class TestComputeLuxTargetPreviousDesired:
             "lux_step": 10,
         }
 
-    def _states(self, mock_hass, cover_state_value, cover_last_changed, current_position, sensor_state=None):
+    def _states(
+        self, mock_hass, cover_state_value, cover_last_changed, current_position, sensor_state=None
+    ):
         cover_state = _make_mock_state(
-            cover_state_value, cover_last_changed, cover_last_changed,
+            cover_state_value,
+            cover_last_changed,
+            cover_last_changed,
             {"current_position": current_position},
         )
         mapping = {"cover.test": cover_state}
@@ -451,7 +524,9 @@ class TestComputeLuxTargetPreviousDesired:
     def _stale_sensor(self):
         sensor_last_updated = self.NOW - timedelta(hours=4)
         return _make_mock_state(
-            "0", sensor_last_updated, sensor_last_updated,
+            "0",
+            sensor_last_updated,
+            sensor_last_updated,
             {"device_class": "illuminance"},
         )
 
@@ -473,7 +548,9 @@ class TestComputeLuxTargetPreviousDesired:
 
         assert result == 90  # stale → conserve la position désirée précédente
 
-    def test_stale_without_previous_data_returns_current_position(self, coordinator_instance, mock_hass):
+    def test_stale_without_previous_data_returns_current_position(
+        self, coordinator_instance, mock_hass
+    ):
         cover_last_changed = self.NOW - timedelta(seconds=30)
         self._states(mock_hass, "open", cover_last_changed, 31, self._stale_sensor())
         strategy = MagicMock()
@@ -487,7 +564,9 @@ class TestComputeLuxTargetPreviousDesired:
         """Volet en mouvement : la position instantanée n'est pas fiable."""
         sensor_last_updated = self.NOW - timedelta(hours=4)
         sensor_state = _make_mock_state(
-            "0", sensor_last_updated, sensor_last_updated,
+            "0",
+            sensor_last_updated,
+            sensor_last_updated,
             {"device_class": "illuminance"},
         )
         self._states(mock_hass, "opening", self.NOW, 95, sensor_state)
@@ -510,9 +589,11 @@ class TestComputeLuxTargetPreviousDesired:
 
         assert result == 90
 
+
 # ---------------------------------------------------------------------------
 # Tests _merge_sensor_groups
 # ---------------------------------------------------------------------------
+
 
 class TestMergeSensorGroups:
     """Tests pour le regroupement par capteurs résolus partagés."""
@@ -540,22 +621,27 @@ class TestMergeSensorGroups:
 # Tests _resolve_lux_context
 # ---------------------------------------------------------------------------
 
+
 class TestResolveLuxContext:
     """Tests pour la résolution du contexte lux (refactor de _compute_lux_target_position)."""
 
-    NOW = datetime(2026, 7, 25, 18, 40, 0, tzinfo=timezone.utc)
+    NOW = datetime(2026, 7, 25, 18, 40, 0, tzinfo=UTC)
 
     def _states(self, mock_hass, cover_position, cover_state_value="open", sensor_lux="0"):
         cover_last_changed = self.NOW - timedelta(hours=2)
         cover_state = _make_mock_state(
-            cover_state_value, cover_last_changed, cover_last_changed,
+            cover_state_value,
+            cover_last_changed,
+            cover_last_changed,
             {"current_position": cover_position},
         )
         mapping = {"cover.test": cover_state}
         if sensor_lux is not None:
             sensor_last_updated = self.NOW - timedelta(hours=4)
             mapping["sensor.lux_salon"] = _make_mock_state(
-                sensor_lux, sensor_last_updated, sensor_last_updated,
+                sensor_lux,
+                sensor_last_updated,
+                sensor_last_updated,
                 {"device_class": "illuminance"},
             )
         mock_hass.states.get.side_effect = lambda eid: mapping.get(eid)
@@ -569,8 +655,7 @@ class TestResolveLuxContext:
 
     def test_fresh_lux_with_sensors(self, coordinator_instance, mock_hass):
         self._states(mock_hass, cover_position=50, sensor_lux="4000")
-        win = {"name": "Salon", "cover_entity": "cover.test",
-               "lux_sensors": ["sensor.lux_salon"]}
+        win = {"name": "Salon", "cover_entity": "cover.test", "lux_sensors": ["sensor.lux_salon"]}
         ctx = self._compute(coordinator_instance, win)
         assert ctx["lux"] == 4000.0
         assert ctx["current_position"] == 50
@@ -586,15 +671,23 @@ class TestResolveLuxContext:
     def test_moving_cover_lux_none_and_previous_fallback(self, coordinator_instance, mock_hass):
         sensor_last_updated = self.NOW - timedelta(hours=4)
         sensor_state = _make_mock_state(
-            "0", sensor_last_updated, sensor_last_updated, {"device_class": "illuminance"},
+            "0",
+            sensor_last_updated,
+            sensor_last_updated,
+            {"device_class": "illuminance"},
         )
         cover_state = _make_mock_state("opening", self.NOW, self.NOW, {"current_position": 95})
         mock_hass.states.get.side_effect = lambda eid: {
-            "cover.test": cover_state, "sensor.lux_salon": sensor_state,
+            "cover.test": cover_state,
+            "sensor.lux_salon": sensor_state,
         }.get(eid)
         coordinator_instance.data = {"Salon": {"desired_position": 90}}
-        win = {"name": "Salon", "id": "Salon", "cover_entity": "cover.test",
-                "lux_sensors": ["sensor.lux_salon"]}
+        win = {
+            "name": "Salon",
+            "id": "Salon",
+            "cover_entity": "cover.test",
+            "lux_sensors": ["sensor.lux_salon"],
+        }
         ctx = self._compute(coordinator_instance, win)
         assert ctx["lux"] is None
         assert ctx["fallback"] == 90
@@ -611,18 +704,34 @@ class TestResolveLuxContext:
 # Tests _apply_lux_glare — arbitrage anti-éblouissement par groupe
 # ---------------------------------------------------------------------------
 
+
 class TestApplyLuxGlare:
     """Scénario réel : grand (ouest), petit salon (sud) et cuisine (sud)
     partagent le capteur lux du salon."""
 
     def _windows(self):
         return [
-            {"name": "Grand", "id": "Grand", "cover_entity": "cover.grand",
-             "strategy": "lux_target_glare", "lux_sensors": ["sensor.salon_lux"]},
-            {"name": "Petit salon", "id": "Petit salon", "cover_entity": "cover.petit",
-             "strategy": "lux_target_glare", "lux_area_id": "salon"},
-            {"name": "Cuisine", "id": "Cuisine", "cover_entity": "cover.cuisine",
-             "strategy": "lux_target_glare", "lux_sensors": ["sensor.salon_lux"]},
+            {
+                "name": "Grand",
+                "id": "Grand",
+                "cover_entity": "cover.grand",
+                "strategy": "lux_target_glare",
+                "lux_sensors": ["sensor.salon_lux"],
+            },
+            {
+                "name": "Petit salon",
+                "id": "Petit salon",
+                "cover_entity": "cover.petit",
+                "strategy": "lux_target_glare",
+                "lux_area_id": "salon",
+            },
+            {
+                "name": "Cuisine",
+                "id": "Cuisine",
+                "cover_entity": "cover.cuisine",
+                "strategy": "lux_target_glare",
+                "lux_sensors": ["sensor.salon_lux"],
+            },
         ]
 
     def _results(self):
@@ -634,9 +743,15 @@ class TestApplyLuxGlare:
 
     def _ctx(self, lux=1000.0):
         """Contexte lux : les 3 fenêtres résolvent sensor.salon_lux."""
+
         def _one(pos=50):
-            return {"lux": lux, "fallback": pos, "current_position": pos,
-                    "sensors": {"sensor.salon_lux"}}
+            return {
+                "lux": lux,
+                "fallback": pos,
+                "current_position": pos,
+                "sensors": {"sensor.salon_lux"},
+            }
+
         return {
             "Grand": _one(),
             "Petit salon": _one(),
@@ -705,12 +820,18 @@ class TestApplyLuxGlare:
         """Fenêtre sans capteur résolu : groupe singleton, repli sur fallback."""
         coordinator_instance.data = {}
         ctx = {
-            "Isolée": {"lux": None, "fallback": 42, "current_position": 30,
-                       "sensors": set()},
+            "Isolée": {"lux": None, "fallback": 42, "current_position": 30, "sensors": set()},
         }
         results = {"Isolée": {"lit_pct": 0.0, "strategy": "lux_target_glare"}}
-        windows = [{"name": "Isolée", "id": "Isolée", "cover_entity": "cover.x",
-                    "strategy": "lux_target_glare", "lux_sensors": []}]
+        windows = [
+            {
+                "name": "Isolée",
+                "id": "Isolée",
+                "cover_entity": "cover.x",
+                "strategy": "lux_target_glare",
+                "lux_sensors": [],
+            }
+        ]
         coordinator_instance._apply_lux_glare(ctx, results, windows)
         assert results["Isolée"]["desired_position"] == 42
 
@@ -730,6 +851,7 @@ class TestApplyLuxGlare:
 # Régression : noms de fenêtres en doublon
 # ---------------------------------------------------------------------------
 
+
 class TestDuplicateWindowNames:
     """Deux fenêtres du même nom doivent coexister dans coordinator.data.
 
@@ -742,12 +864,22 @@ class TestDuplicateWindowNames:
         entry = MagicMock()
         entry.entry_id = "test_entry"
         entry.data = {}
-        entry.options = {"windows": [
-            {"name": "salon", "cover_entity": "cover.grand",
-             "strategy": "block_all", "orientation": 180},
-            {"name": "salon", "cover_entity": "cover.petit",
-             "strategy": "block_all", "orientation": 180},
-        ]}
+        entry.options = {
+            "windows": [
+                {
+                    "name": "salon",
+                    "cover_entity": "cover.grand",
+                    "strategy": "block_all",
+                    "orientation": 180,
+                },
+                {
+                    "name": "salon",
+                    "cover_entity": "cover.petit",
+                    "strategy": "block_all",
+                    "orientation": 180,
+                },
+            ]
+        }
 
         coord = coordinator_module.SunnyCoordinator(mock_hass, entry)
         coord.hass = mock_hass
@@ -755,9 +887,12 @@ class TestDuplicateWindowNames:
         mock_hass.config.latitude = 45.0
         mock_hass.config.longitude = 5.0
 
-        old = datetime.now(timezone.utc) - timedelta(hours=2)
+        old = datetime.now(UTC) - timedelta(hours=2)
         sun_state = _make_mock_state(
-            "above_horizon", old, old, {"elevation": 45.0, "azimuth": 180.0},
+            "above_horizon",
+            old,
+            old,
+            {"elevation": 45.0, "azimuth": 180.0},
         )
         mock_hass.states.get.side_effect = lambda eid: {
             "sun.sun": sun_state,
@@ -775,10 +910,17 @@ class TestDuplicateWindowNames:
         entry = MagicMock()
         entry.entry_id = "test_entry"
         entry.data = {}
-        entry.options = {"windows": [
-            {"name": "salon", "id": "win_salon", "cover_entity": "cover.salon",
-             "strategy": "block_all", "orientation": 180},
-        ]}
+        entry.options = {
+            "windows": [
+                {
+                    "name": "salon",
+                    "id": "win_salon",
+                    "cover_entity": "cover.salon",
+                    "strategy": "block_all",
+                    "orientation": 180,
+                },
+            ]
+        }
 
         coord = coordinator_module.SunnyCoordinator(mock_hass, entry)
         coord.hass = mock_hass
@@ -786,9 +928,12 @@ class TestDuplicateWindowNames:
         mock_hass.config.latitude = 45.0
         mock_hass.config.longitude = 5.0
 
-        old = datetime.now(timezone.utc) - timedelta(hours=2)
+        old = datetime.now(UTC) - timedelta(hours=2)
         sun_state = _make_mock_state(
-            "above_horizon", old, old, {"elevation": 45.0, "azimuth": 180.0},
+            "above_horizon",
+            old,
+            old,
+            {"elevation": 45.0, "azimuth": 180.0},
         )
         mock_hass.states.get.side_effect = lambda eid: {
             "sun.sun": sun_state,
@@ -803,6 +948,7 @@ class TestDuplicateWindowNames:
 # Test e2e du câblage glare dans _async_update_data
 # ---------------------------------------------------------------------------
 
+
 class TestAsyncUpdateDataGlare:
     """Test e2e : la branche d'activation glare dans _async_update_data.
 
@@ -816,13 +962,18 @@ class TestAsyncUpdateDataGlare:
         entry.entry_id = "test_entry"
         entry.data = {}
         win_glare = {
-            "name": "Glare", "cover_entity": "cover.glare",
-            "strategy": "lux_target_glare", "lux_sensors": ["sensor.lux_salon"],
-            "orientation": 180, "max_position": 80,
+            "name": "Glare",
+            "cover_entity": "cover.glare",
+            "strategy": "lux_target_glare",
+            "lux_sensors": ["sensor.lux_salon"],
+            "orientation": 180,
+            "max_position": 80,
         }
         win_control = {
-            "name": "Control", "cover_entity": "cover.control",
-            "strategy": "block_all", "orientation": 180,
+            "name": "Control",
+            "cover_entity": "cover.control",
+            "strategy": "block_all",
+            "orientation": 180,
         }
         entry.options = {"windows": [win_glare, win_control]}
 
@@ -832,15 +983,24 @@ class TestAsyncUpdateDataGlare:
         mock_hass.config.latitude = 45.0
         mock_hass.config.longitude = 5.0
 
-        old = datetime.now(timezone.utc) - timedelta(hours=2)
+        old = datetime.now(UTC) - timedelta(hours=2)
         sun_state = _make_mock_state(
-            "above_horizon", old, old, {"elevation": 45.0, "azimuth": 180.0},
+            "above_horizon",
+            old,
+            old,
+            {"elevation": 45.0, "azimuth": 180.0},
         )
         cover_state = _make_mock_state(
-            "open", old, old, {"current_position": 100},
+            "open",
+            old,
+            old,
+            {"current_position": 100},
         )
         sensor_state = _make_mock_state(
-            "9000", old, old, {"device_class": "illuminance"},
+            "9000",
+            old,
+            old,
+            {"device_class": "illuminance"},
         )
         mock_hass.states.get.side_effect = lambda eid: {
             "sun.sun": sun_state,
@@ -864,6 +1024,7 @@ class TestAsyncUpdateDataGlare:
 # Atténuation nuageuse e2e
 # ---------------------------------------------------------------------------
 
+
 class TestCloudFactorAttenuation:
     """Le cloud_factor corrige lit_pct : sans lui, la couverture nuageuse est ignorée."""
 
@@ -874,8 +1035,14 @@ class TestCloudFactorAttenuation:
         entry.options = {
             "cloud_factor": cloud_factor,
             "weather_entity": "weather.home",
-            "windows": [{"name": "salon", "cover_entity": "cover.salon",
-                         "strategy": "always_open", "orientation": 180}],
+            "windows": [
+                {
+                    "name": "salon",
+                    "cover_entity": "cover.salon",
+                    "strategy": "always_open",
+                    "orientation": 180,
+                }
+            ],
         }
         coord = coordinator_module.SunnyCoordinator(mock_hass, entry)
         coord.hass = mock_hass
@@ -883,9 +1050,12 @@ class TestCloudFactorAttenuation:
         mock_hass.config.latitude = 45.0
         mock_hass.config.longitude = 5.0
 
-        old = datetime.now(timezone.utc) - timedelta(hours=2)
+        old = datetime.now(UTC) - timedelta(hours=2)
         sun_state = _make_mock_state(
-            "above_horizon", old, old, {"elevation": 45.0, "azimuth": 180.0},
+            "above_horizon",
+            old,
+            old,
+            {"elevation": 45.0, "azimuth": 180.0},
         )
         weather_state = _make_mock_state("cloudy", old, old, weather_attrs)
         mock_hass.states.get.side_effect = lambda eid: {
@@ -900,13 +1070,17 @@ class TestCloudFactorAttenuation:
         assert results["cover.salon"]["lit_pct"] > 0
 
     async def test_full_factor_full_overcast(self, mock_hass):
-        baseline = (await self._run(mock_hass, 0, {"cloud_coverage": 100}))["cover.salon"]["lit_pct"]
+        baseline = (await self._run(mock_hass, 0, {"cloud_coverage": 100}))["cover.salon"][
+            "lit_pct"
+        ]
         results = await self._run(mock_hass, 100, {"cloud_coverage": 100})
         assert baseline > 0
         assert results["cover.salon"]["lit_pct"] == pytest.approx(0.0)
 
     async def test_half_factor_halves_lit(self, mock_hass):
-        baseline = (await self._run(mock_hass, 0, {"cloud_coverage": 100}))["cover.salon"]["lit_pct"]
+        baseline = (await self._run(mock_hass, 0, {"cloud_coverage": 100}))["cover.salon"][
+            "lit_pct"
+        ]
         results = await self._run(mock_hass, 50, {"cloud_coverage": 100})
         assert results["cover.salon"]["lit_pct"] == pytest.approx(baseline / 2, rel=1e-3)
 

@@ -4,9 +4,10 @@ import asyncio
 import logging
 
 import voluptuous as vol
-
 from homeassistant.core import HomeAssistant, ServiceCall
-from homeassistant.helpers import area_registry as ar, config_validation as cv, entity_registry as er
+from homeassistant.helpers import area_registry as ar
+from homeassistant.helpers import config_validation as cv
+from homeassistant.helpers import entity_registry as er
 
 from .const import CONF_CLOUD_FACTOR, DEFAULT_CLOUD_FACTOR, DOMAIN
 
@@ -74,7 +75,7 @@ def _resolve_area_ids(hass: HomeAssistant, raw_ids: list[str]) -> list[str]:
     for value in raw_ids:
         if area_reg.async_get_area(value):
             resolved.append(value)
-        elif (area := area_reg.async_get_area_by_name(value)):
+        elif area := area_reg.async_get_area_by_name(value):
             resolved.append(area.id)
     return resolved
 
@@ -107,7 +108,9 @@ async def _handle_set_auto_control(hass: HomeAssistant, call: ServiceCall) -> No
 
     _LOGGER.info(
         "set_auto_control enabled=%s : %d switch(s) → %s",
-        enabled, len(entity_ids), ", ".join(sorted(entity_ids)),
+        enabled,
+        len(entity_ids),
+        ", ".join(sorted(entity_ids)),
     )
 
     service = "turn_on" if enabled else "turn_off"
