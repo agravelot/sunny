@@ -13,7 +13,7 @@ permissions:
 
 jobs:
   validate-hacs:
-    runs-on: ubuntu-latest
+    runs-on: sunny-set
     steps:
       - uses: actions/checkout@v4
       - name: HACS validation
@@ -22,14 +22,14 @@ jobs:
           category: integration
 
   validate-hassfest:
-    runs-on: ubuntu-latest
+    runs-on: sunny-set
     steps:
       - uses: actions/checkout@v4
       - name: Hassfest validation
-        uses: home-assistant/actions/hassfest@master
+        uses: docker://ghcr.io/home-assistant/hassfest@sha256:fde7847abc1fcbd73ca89b69b11b2d0335111fd001d6e5c03770d4a098ebd761
 
   test:
-    runs-on: ubuntu-latest
+    runs-on: sunny-set
     steps:
       - uses: actions/checkout@v4
       - uses: actions/setup-python@v5
@@ -39,20 +39,19 @@ jobs:
       - run: python3 -m pytest tests/ -v
 
   quality:
-    runs-on: ubuntu-latest
+    runs-on: sunny-set
     steps:
       - uses: actions/checkout@v4
       - uses: actions/setup-python@v5
         with:
           python-version: "3.13"
       - run: pip install ruff yamllint
-      - parallel:
-          - name: Ruff lint check
-            run: ruff check --output-format github
-            continue-on-error: true
-          - name: Ruff format check
-            run: ruff format --check
-            continue-on-error: true
-          - name: YAML lint
-            run: yamllint .github/ hacs.json
-            continue-on-error: true
+      - name: Ruff lint check
+        run: ruff check --output-format github
+        continue-on-error: true
+      - name: Ruff format check
+        run: ruff format --check
+        continue-on-error: true
+      - name: YAML lint
+        run: yamllint .github/ hacs.json
+        continue-on-error: true
