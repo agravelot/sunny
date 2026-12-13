@@ -198,6 +198,16 @@ def switch_instance(mock_coordinator, device_info, mock_hass):
     return s
 
 
+def _windows_options_with_test_at(idx):
+    """Options avec le volet de test en position `idx` dans la liste."""
+    windows = [
+        {"name": f"Autre{i}", "cover_entity": f"cover.autre{i}", "id": f"fid{i}"}
+        for i in range(idx)
+    ]
+    windows.append({"name": "Test", "cover_entity": "cover.test_shutter", "id": "test_id"})
+    return {"windows": windows}
+
+
 def _mock_state(state_value, current_position=None):
     """Crée un mock State avec .state = state_value et attributes."""
     state = MagicMock()
@@ -423,7 +433,7 @@ class TestSunnyAutoControlSwitch:
     async def test_apply_staggered_delay_skipped_when_zero(
         self, switch_instance, mock_coordinator, mock_hass
     ):
-        switch_instance._window_idx = 0
+        mock_coordinator.entry.options = _windows_options_with_test_at(0)
         mock_coordinator.stagger_delay = 0
         mock_hass.services.async_call.reset_mock()
         with patch("asyncio.sleep", new_callable=AsyncMock) as mock_sleep:
@@ -440,7 +450,7 @@ class TestSunnyAutoControlSwitch:
     async def test_apply_staggered_window_idx_0_no_delay(
         self, switch_instance, mock_coordinator, mock_hass
     ):
-        switch_instance._window_idx = 0
+        mock_coordinator.entry.options = _windows_options_with_test_at(0)
         mock_coordinator.stagger_delay = 3
         mock_hass.services.async_call.reset_mock()
         with patch("asyncio.sleep", new_callable=AsyncMock) as mock_sleep:
@@ -452,7 +462,7 @@ class TestSunnyAutoControlSwitch:
     async def test_apply_staggered_window_idx_3_delay_3s(
         self, switch_instance, mock_coordinator, mock_hass
     ):
-        switch_instance._window_idx = 3
+        mock_coordinator.entry.options = _windows_options_with_test_at(3)
         mock_coordinator.stagger_delay = 1
         mock_hass.services.async_call.reset_mock()
         with patch("asyncio.sleep", new_callable=AsyncMock) as mock_sleep:
@@ -464,12 +474,26 @@ class TestSunnyAutoControlSwitch:
     async def test_apply_staggered_custom_delay_and_idx(
         self, switch_instance, mock_coordinator, mock_hass
     ):
-        switch_instance._window_idx = 2
+        mock_coordinator.entry.options = _windows_options_with_test_at(2)
         mock_coordinator.stagger_delay = 5
         mock_hass.services.async_call.reset_mock()
         with patch("asyncio.sleep", new_callable=AsyncMock) as mock_sleep:
             await switch_instance._apply_staggered("cover.test_shutter", 50)
             mock_sleep.assert_awaited_once_with(10.0)
+        mock_hass.services.async_call.assert_called_once()
+
+    @pytest.mark.asyncio
+    async def test_apply_staggered_stale_positional_index(
+        self, switch_instance, mock_coordinator, mock_hass
+    ):
+        """Régression : index positionnel obsolète après retrait d'une fenêtre."""
+        switch_instance._window_idx = 3  # obsolète : options courantes ≠ construction
+        mock_coordinator.entry.options = _windows_options_with_test_at(1)
+        mock_coordinator.stagger_delay = 2
+        mock_hass.services.async_call.reset_mock()
+        with patch("asyncio.sleep", new_callable=AsyncMock) as mock_sleep:
+            await switch_instance._apply_staggered("cover.test_shutter", 50)
+            mock_sleep.assert_awaited_once_with(2.0)
         mock_hass.services.async_call.assert_called_once()
 
     @pytest.mark.asyncio

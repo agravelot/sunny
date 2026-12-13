@@ -217,8 +217,24 @@ class SunnyAutoControlSwitch(CoordinatorEntity, SwitchEntity, RestoreEntity):
         self._disable_auto()
         self.async_write_ha_state()
 
+    def _resolve_window_index(self, windows: list[dict]) -> int | None:
+        """Index courant de la fenêtre : cover_entity → id → index positionnel."""
+        if self._cover_entity_id:
+            for i, w in enumerate(windows):
+                if w.get("cover_entity") == self._cover_entity_id:
+                    return i
+        if self._window_id:
+            for i, w in enumerate(windows):
+                if w.get("id") == self._window_id:
+                    return i
+        return self._window_idx if 0 <= self._window_idx < len(windows) else None
+
     async def _apply_staggered(self, cover_entity: str, position: int) -> None:
-        delay = self._window_idx * self.coordinator.stagger_delay
+        # Index résolu depuis les options courantes : l'index positionnel de
+        # construction devient obsolète quand une fenêtre est retirée.
+        windows = self.coordinator.entry.options.get("windows", [])
+        idx = self._resolve_window_index(windows)
+        delay = (idx if idx is not None else 0) * self.coordinator.stagger_delay
         if delay > 0:
             await asyncio.sleep(delay)
         await self._apply_position(cover_entity, position)
