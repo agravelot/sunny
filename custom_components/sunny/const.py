@@ -79,3 +79,8 @@ DEFAULT_LUX_HIGH = 5000.0
 DEFAULT_LUX_LOW = 3000.0
 DEFAULT_LUX_STEP = 10
 DEFAULT_STAGGER_DELAY = 1
+
+# Après un mouvement du volet, les capteurs lux sont considérés périmés
+# pendant cette pause (s) : la valeur mesurée ne reflète plus l'état
+# lumineux courant de la pièce.
+LUX_GRACE_SECONDS = 60

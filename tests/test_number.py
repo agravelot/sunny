@@ -268,6 +268,14 @@ class TestSunnyMinPositionNumber:
         assert args[1]["options"]["windows"][0]["min_position"] == 25
         mock_coordinator.async_request_refresh.assert_called_once()
 
+    @pytest.mark.asyncio
+    async def test_set_value_rounds(self, min_number, mock_coordinator, mock_hass):
+        # Régression : int() tronquait (25.6 → 25), round() arrondit au plus proche.
+        mock_hass.config_entries.async_update_entry.reset_mock()
+        await min_number.async_set_native_value(25.6)
+        args = mock_hass.config_entries.async_update_entry.call_args
+        assert args[1]["options"]["windows"][0]["min_position"] == 26
+
 
 # ---------------------------------------------------------------------------
 # Tests SunnyMaxPositionNumber

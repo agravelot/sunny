@@ -34,6 +34,7 @@ from .const import (
     DEFAULT_TARGET_ILLUMINATION,
     DEFAULT_TEMP_THRESHOLD,
     DOMAIN,
+    LUX_GRACE_SECONDS,
 )
 from .solar_math import compute_window
 from .strategies import apply_cloud_factor, compute_glare_flags, get_strategy
@@ -213,12 +214,13 @@ class SunnyCoordinator(DataUpdateCoordinator[dict[str, Any]]):
             if cover_last_changed is not None:
                 now = datetime.now(UTC)
                 grace = int((now - cover_last_changed).total_seconds())
-                if grace < 60:
+                if grace < LUX_GRACE_SECONDS:
                     stale_count += 1
                     _LOGGER.debug(
-                        "Capteur lux '%s' stale (couverture en pause %ds/60s après mouvement du volet)",
+                        "Capteur lux '%s' stale (couverture en pause %ds/%ds après mouvement du volet)",
                         sid,
                         grace,
+                        LUX_GRACE_SECONDS,
                     )
                     continue
             try:

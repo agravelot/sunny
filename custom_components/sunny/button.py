@@ -3,10 +3,13 @@
 from homeassistant.components.button import ButtonEntity
 from homeassistant.config_entries import ConfigEntry
 from homeassistant.core import HomeAssistant
+from homeassistant.helpers.device_registry import DeviceInfo
 from homeassistant.helpers.entity_platform import AddEntitiesCallback
 from homeassistant.helpers.update_coordinator import CoordinatorEntity
 
 from .const import (
+    CONF_MAX_POSITION,
+    CONF_MIN_POSITION,
     DEFAULT_MAX_POSITION,
     DEFAULT_MIN_POSITION,
 )
@@ -57,7 +60,7 @@ class SunnyResetBoundsButton(CoordinatorEntity, ButtonEntity):
         window_name: str,
         window_idx: int,
         window_id: str,
-        device_info,
+        device_info: DeviceInfo,
     ) -> None:
         super().__init__(coordinator)
         self._window_name = window_name
@@ -93,8 +96,8 @@ class SunnyResetBoundsButton(CoordinatorEntity, ButtonEntity):
         idx = self._resolve_window_index(windows)
         if idx is not None:
             windows[idx] = dict(windows[idx])
-            windows[idx]["min_position"] = DEFAULT_MIN_POSITION
-            windows[idx]["max_position"] = DEFAULT_MAX_POSITION
+            windows[idx][CONF_MIN_POSITION] = DEFAULT_MIN_POSITION
+            windows[idx][CONF_MAX_POSITION] = DEFAULT_MAX_POSITION
         new_options["windows"] = windows
         self.hass.config_entries.async_update_entry(self.coordinator.entry, options=new_options)
         await self.coordinator.async_request_refresh()
