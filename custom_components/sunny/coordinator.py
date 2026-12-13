@@ -7,7 +7,7 @@ from homeassistant.config_entries import ConfigEntry
 from homeassistant.core import HomeAssistant
 from homeassistant.helpers import device_registry as dr
 from homeassistant.helpers import entity_registry as er
-from homeassistant.helpers.update_coordinator import DataUpdateCoordinator
+from homeassistant.helpers.update_coordinator import DataUpdateCoordinator, UpdateFailed
 
 from .const import (
     CONF_CLOUD_FACTOR,
@@ -354,14 +354,12 @@ class SunnyCoordinator(DataUpdateCoordinator):
     async def _async_update_data(self) -> dict:
         sun = self.hass.states.get("sun.sun")
         if sun is None:
-            _LOGGER.warning("Entité sun.sun introuvable")
-            return self.data if self.data else {}
+            raise UpdateFailed("Entité sun.sun introuvable")
 
         h = sun.attributes.get("elevation")
         As = sun.attributes.get("azimuth")
         if h is None or As is None:
-            _LOGGER.warning("sun.sun sans elevation ou azimuth")
-            return self.data if self.data else {}
+            raise UpdateFailed("sun.sun sans elevation ou azimuth")
 
         weather_data = {"cloud_coverage": None, "weather_condition": None, "temperature": None}
         weather_entity = self.entry.options.get("weather_entity") or self.entry.data.get(
