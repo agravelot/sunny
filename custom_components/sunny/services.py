@@ -23,7 +23,7 @@ SCHEMA = vol.Schema(
     {
         vol.Required("enabled"): cv.boolean,
         vol.Optional("entity_id"): cv.entity_ids,
-        vol.Optional("area_id"): [cv.string],
+        vol.Optional("area_id"): cv.ensure_list(cv.string),
     }
 )
 
