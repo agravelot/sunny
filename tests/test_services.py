@@ -27,6 +27,7 @@ ha_area_registry = MagicMock()
 ha_update_coordinator = MagicMock()
 ha_update_coordinator.DataUpdateCoordinator = MagicMock
 ha_update_coordinator.CoordinatorEntity = MagicMock
+ha_update_coordinator.UpdateFailed = type("UpdateFailed", (Exception,), {})
 
 ha_helpers = MagicMock()
 ha_helpers.entity_registry = ha_entity_registry

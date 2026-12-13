@@ -38,6 +38,8 @@ def _setup_ha_mocks():
     ha_update = MagicMock()
     ha_update.CoordinatorEntity = _MockCoordinatorEntity
     ha_update.DataUpdateCoordinator = _MockDataUpdateCoordinator
+    # Vrai type d'exception : un MagicMock ne peut pas être élevé.
+    ha_update.UpdateFailed = type("UpdateFailed", (Exception,), {})
 
     ha_entity_registry = MagicMock()
 
@@ -1088,3 +1090,31 @@ class TestCloudFactorAttenuation:
         """Entité météo sans attribut cloud_coverage : la condition (cloudy) suffit."""
         results = await self._run(mock_hass, 100, {"temperature": 12.0})
         assert results["cover.salon"]["lit_pct"] == pytest.approx(0.0)
+
+
+class TestSunGuard:
+    """sun.sun absent ou sans élémentation/azimut → UpdateFailed, jamais de données figées."""
+
+    def _make_coordinator(self, mock_hass):
+        entry = MagicMock()
+        entry.entry_id = "test_entry"
+        entry.data = {}
+        entry.options = {"windows": []}
+        coord = coordinator_module.SunnyCoordinator(mock_hass, entry)
+        coord.hass = mock_hass
+        coord.data = {}
+        return coord
+
+    async def test_missing_sun_raises_update_failed(self, mock_hass):
+        coord = self._make_coordinator(mock_hass)
+        mock_hass.states.get.return_value = None
+        with pytest.raises(coordinator_module.UpdateFailed):
+            await coord._async_update_data()
+
+    async def test_sun_without_elevation_raises_update_failed(self, mock_hass):
+        coord = self._make_coordinator(mock_hass)
+        mock_hass.states.get.return_value = _make_mock_state(
+            "above_horizon", datetime.now(UTC), datetime.now(UTC), {}
+        )
+        with pytest.raises(coordinator_module.UpdateFailed):
+            await coord._async_update_data()

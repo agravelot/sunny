@@ -75,6 +75,7 @@ def _setup_ha_mocks():
     ha_update = MagicMock()
     ha_update.CoordinatorEntity = _MockCoordinatorEntity
     ha_update.DataUpdateCoordinator = _MockDataUpdateCoordinator
+    ha_update.UpdateFailed = type("UpdateFailed", (Exception,), {})
 
     ha_device_registry = MagicMock()
     ha_device_registry.DeviceInfo = _MockDeviceInfo
