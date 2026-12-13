@@ -41,6 +41,8 @@ def _migrate_window_ids(options: dict) -> dict | None:
         if "id" in win:
             continue
         win = dict(win)
+        # Repli legacy (fenêtre sans cover_entity ni name) : id positionnel.
+        # Conservé par prudence pour les configs très anciennes, pas supprimé.
         win["id"] = win.get("cover_entity") or win.get("name", f"fenetre_{idx}")
         windows[idx] = win
         migrated = True
