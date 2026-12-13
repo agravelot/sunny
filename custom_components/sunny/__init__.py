@@ -7,6 +7,7 @@ from homeassistant.core import HomeAssistant
 from homeassistant.helpers import device_registry as dr
 from homeassistant.helpers import entity_registry as er
 
+from .const import CONF_CLOUD_FACTOR, CONF_WEATHER_ENTITY
 from .coordinator import SunnyCoordinator
 
 _LOGGER = logging.getLogger(__name__)
@@ -141,8 +142,19 @@ async def async_setup_entry(hass: HomeAssistant, entry: ConfigEntry) -> bool:
             _LOGGER.info("%s effectuée", message)
             options = new_options
 
-    if options != entry.options:
-        hass.config_entries.async_update_entry(entry, options=options)
+    # weather_entity/cloud_factor sont des données d'entry : les entries
+    # anciennes les portaient dans les options. On les déplace vers data.
+    data = dict(entry.data)
+    weather_migrated = False
+    for key in (CONF_WEATHER_ENTITY, CONF_CLOUD_FACTOR):
+        if key in options and key not in data:
+            data[key] = options.pop(key)
+            weather_migrated = True
+    if weather_migrated:
+        _LOGGER.info("Migration weather_entity/cloud_factor vers data effectuée")
+
+    if options != entry.options or data != entry.data:
+        hass.config_entries.async_update_entry(entry, data=data, options=options)
 
     coordinator = SunnyCoordinator(hass, entry)
     await coordinator.async_config_entry_first_refresh()

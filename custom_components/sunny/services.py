@@ -151,11 +151,11 @@ async def _handle_set_cloud_factor(hass: HomeAssistant, call: ServiceCall) -> No
 
     for coordinator in coordinators:
         entry = coordinator.entry
-        new_options = dict(entry.options)
-        if new_options.get(CONF_CLOUD_FACTOR, DEFAULT_CLOUD_FACTOR) == value:
+        new_data = dict(entry.data)
+        if new_data.get(CONF_CLOUD_FACTOR, DEFAULT_CLOUD_FACTOR) == value:
             continue
-        new_options[CONF_CLOUD_FACTOR] = value
-        hass.config_entries.async_update_entry(entry, options=new_options)
+        new_data[CONF_CLOUD_FACTOR] = value
+        hass.config_entries.async_update_entry(entry, data=new_data)
         # Pas d'update listener sur l'entry (cf. AGENTS.md) : la valeur est
         # relue puis le coordinateur rafraîchi, jamais de rechargement.
 
