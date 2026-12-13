@@ -45,6 +45,10 @@ def _window_key(win: dict, idx: int = 0) -> str:
     Le nom de fenêtre n'est PAS une clé fiable : deux fenêtres peuvent
     porter le même nom (config antérieure à la validation) et leurs
     entrées s'écraseraient mutuellement.
+
+    Le repli positionnel `fenetre_{idx}` est legacy : il ne couvre que les
+    fenêtres sans `id` ni `cover_entity`, éliminées par la migration de
+    `__init__.py` au démarrage. Conservé par prudence, pas supprimé.
     """
     return win.get("id") or win.get("cover_entity") or f"fenetre_{idx}"
 
@@ -385,8 +389,11 @@ class SunnyCoordinator(DataUpdateCoordinator):
         for idx, win in enumerate(windows):
             name = win.get("name", "Fenêtre")
             win_id = _window_key(win, idx)
-            lat = win.get("latitude", self.hass.config.latitude)
-            lon = win.get("longitude", self.hass.config.longitude)
+            # Position de la maison par défaut ; les attributs de la zone
+            # (si définie) la remplacent. Les champs latitude/longitude par
+            # fenêtre n'existent dans aucun schéma : lecture morte supprimée.
+            lat = self.hass.config.latitude
+            lon = self.hass.config.longitude
             zone_entity = win.get("zone_entity")
             if zone_entity:
                 zone = self.hass.states.get(zone_entity)
