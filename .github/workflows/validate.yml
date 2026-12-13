@@ -22,6 +22,9 @@ jobs:
         uses: hacs/action@main
         with:
           category: integration
+          # hook ARC : entrypoint explicite requis (action.yml sans champ entrypoint)
+          entryPoint: /usr/local/bin/python3
+          args: /hacs/action.py
 
   validate-hassfest:
     runs-on: sunny-set
@@ -31,6 +34,9 @@ jobs:
       - uses: actions/checkout@v4
       - name: Hassfest validation
         uses: docker://ghcr.io/home-assistant/hassfest@sha256:fde7847abc1fcbd73ca89b69b11b2d0335111fd001d6e5c03770d4a098ebd761
+        with:
+          # hook ARC : entrypoint explicite requis pour les actions docker
+          entryPoint: /usr/src/homeassistant/script/hassfest/docker/entrypoint.sh
 
   test:
     runs-on: sunny-set
