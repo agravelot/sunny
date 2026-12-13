@@ -520,7 +520,6 @@ class TestHandleSetCloudFactor:
             return True
 
         hass.config_entries.async_update_entry.side_effect = _update
-        hass.config_entries.async_get_entry.side_effect = lambda eid: coordinators[eid].entry
 
         call = MagicMock()
         call.data = {"value": 100.0}

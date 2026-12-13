@@ -134,7 +134,7 @@ def _setup_ha_mocks():
     sys.modules["homeassistant.config_entries"] = ha_config_entries
     sys.modules["homeassistant.const"] = ha_const
 
-    # Also mock sensor module for fallback_device_info import
+    # homeassistant.components.sensor reste mocké par précaution
     class _MockSensorEntity:
         pass
 
@@ -162,7 +162,6 @@ def mock_hass():
     hass.services.async_call = AsyncMock()
     hass.async_create_task = MagicMock()
     hass.config_entries.async_update_entry = MagicMock()
-    hass.config_entries.async_get_entry = MagicMock(return_value=MagicMock(options={"windows": []}))
     return hass
 
 

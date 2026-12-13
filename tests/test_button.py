@@ -149,7 +149,6 @@ def mock_hass():
     hass.services.async_call = AsyncMock()
     hass.async_create_task = MagicMock()
     hass.config_entries.async_update_entry = MagicMock()
-    hass.config_entries.async_get_entry = MagicMock(return_value=MagicMock(options={"windows": []}))
     return hass
 
 

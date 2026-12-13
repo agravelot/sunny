@@ -128,9 +128,6 @@ class SunnyBasePositionNumber(CoordinatorEntity, NumberEntity):
             windows[idx][self._get_config_key()] = int_value
         new_options["windows"] = windows
         self.hass.config_entries.async_update_entry(self.coordinator.entry, options=new_options)
-        self.coordinator.entry = self.hass.config_entries.async_get_entry(
-            self.coordinator.entry.entry_id
-        )
         await self.coordinator.async_request_refresh()
 
 
