@@ -434,6 +434,24 @@ class TestFilterProvidedEntityIds:
         )
 
 
+class _DeadEntry:
+    """Entry listée comme chargée mais sans runtime_data (déchargement)."""
+
+    entry_id = "dead"
+
+
+class TestLoadedCoordinators:
+    def test_skips_entry_without_runtime_data(self):
+        hass = MagicMock()
+        loaded = MagicMock()
+        hass.config_entries.async_loaded_entries = MagicMock(return_value=[loaded, _DeadEntry()])
+
+        coordinators = svc._loaded_coordinators(hass)
+
+        assert coordinators == [loaded.runtime_data]
+        hass.config_entries.async_loaded_entries.assert_called_once_with(svc.DOMAIN)
+
+
 class TestHandleRefresh:
     @pytest.mark.asyncio
     async def test_refreshes_all_coordinators(self):
@@ -445,7 +463,7 @@ class TestHandleRefresh:
             entry = MagicMock()
             entry.runtime_data = co
             entries.append(entry)
-        hass.config_entries.async_entries = MagicMock(return_value=entries)
+        hass.config_entries.async_loaded_entries = MagicMock(return_value=entries)
 
         call = MagicMock()
         call.data = {}
@@ -458,7 +476,7 @@ class TestHandleRefresh:
     @pytest.mark.asyncio
     async def test_no_entries_noop(self):
         hass = _make_hass()
-        hass.config_entries.async_entries = MagicMock(return_value=[])
+        hass.config_entries.async_loaded_entries = MagicMock(return_value=[])
 
         call = MagicMock()
         call.data = {}
@@ -488,7 +506,7 @@ class TestRegisterServices:
         co.async_request_refresh = AsyncMock()
         entry = MagicMock()
         entry.runtime_data = co
-        hass.config_entries.async_entries = MagicMock(return_value=[entry])
+        hass.config_entries.async_loaded_entries = MagicMock(return_value=[entry])
 
         svc.async_register_services(hass)
 
@@ -530,7 +548,7 @@ class TestHandleSetCloudFactor:
             coord.async_request_refresh = AsyncMock()
             coordinators[eid] = coord
             entries.append(entry)
-        hass.config_entries.async_entries = MagicMock(return_value=entries)
+        hass.config_entries.async_loaded_entries = MagicMock(return_value=entries)
 
         def _update(entry, options=None, data=None, **kwargs):
             if options is not None:
@@ -553,7 +571,7 @@ class TestHandleSetCloudFactor:
     @pytest.mark.asyncio
     async def test_no_entries_is_noop(self):
         hass = _make_hass()
-        hass.config_entries.async_entries = MagicMock(return_value=[])
+        hass.config_entries.async_loaded_entries = MagicMock(return_value=[])
 
         call = MagicMock()
         call.data = {"value": 10.0}

@@ -125,11 +125,17 @@ async def _handle_set_auto_control(hass: HomeAssistant, call: ServiceCall) -> No
 
 def _loaded_coordinators(hass: HomeAssistant) -> list[SunnyCoordinator]:
     """Coordinateurs des entries Sunny chargées (runtime_data)."""
-    return [
-        entry.runtime_data
-        for entry in hass.config_entries.async_entries(DOMAIN)
-        if entry.runtime_data is not None
-    ]
+    coordinators: list[SunnyCoordinator] = []
+    # Seules les entries chargées portent runtime_data : l'attribut n'existe
+    # qu'après un setup réussi et HA le supprime au déchargement. Un
+    # async_entries() listerait aussi les entries désactivées/ignorées/en
+    # échec de setup, dont la simple lecture de runtime_data lèverait
+    # AttributeError.
+    for entry in hass.config_entries.async_loaded_entries(DOMAIN):
+        coordinator = getattr(entry, "runtime_data", None)
+        if coordinator is not None:
+            coordinators.append(coordinator)
+    return coordinators
 
 
 async def _handle_refresh(call: ServiceCall) -> None:
