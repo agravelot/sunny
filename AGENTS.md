@@ -11,7 +11,7 @@ Home Assistant custom integration to automatically control blinds/shutters based
 ## Commands
 
 ```bash
-python3 -m pytest tests/ -v    # 387 unit tests (solar_math + strategies + coordinator + switch + number + button + services)
+python3 -m pytest tests/ -v    # 400 unit tests (solar_math + strategies + coordinator + switch + number + button + services)
 ruff check .                   # lint (config in ruff.toml)
 ruff format --check .          # formatting
 ```
@@ -43,7 +43,11 @@ assets/
 - Brand images have **no field in `manifest.json` or `hacs.json`** — HA/HACS render them from `custom_components/sunny/brand/`. Edit `assets/generate_brand.py` and run it (`rsvg-convert` required) rather than editing the PNGs.
 
 - Standard HA pattern: CoordinatorEntity → `_handle_coordinator_update()` reads `coordinator.data[window_name]`
-- The coordinator is shared via `hass.data[DOMAIN][entry.entry_id]`
+- The coordinator lives in `entry.runtime_data` (set in `async_setup_entry`, removed by HA on unload).
+  Service handlers iterate `hass.config_entries.async_loaded_entries(DOMAIN)` and read `runtime_data`
+  defensively (`getattr`), because non-loaded entries have no such attribute.
+- `weather_entity`/`cloud_factor` are entry **data**, not options. Old entries carrying them in
+  options are migrated to `data` on startup.
 - Options flow: `SunnyOptionsFlow` extends `OptionsFlowWithReload` — HA reloads the entry
   itself when the flow ends with changed options → entities are recreated. There is **no**
   `add_update_listener`: option writes outside the flow (number/select/button) must update
@@ -92,6 +96,8 @@ The `latitude`/`longitude` fields do **not** exist in window config. The coordin
   ```
 
 - `pytest.ini` enables `asyncio_mode = auto` for potential async tests.
+- A file that imports `sunny.*` triggers the package `__init__` (and `coordinator`), so its HA mocks
+  must include a subscriptable `DataUpdateCoordinator` (`__class_getitem__`), as the sibling files do.
 
 ## References
 
