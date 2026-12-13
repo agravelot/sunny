@@ -24,6 +24,12 @@ class _MockOptionsFlow:
     pass
 
 
+class _MockDataUpdateCoordinator:
+    # coordinator.py déclare DataUpdateCoordinator[dict[str, Any]] : le mock
+    # doit supporter la souscription.
+    __class_getitem__ = classmethod(lambda cls, item: cls)
+
+
 def _setup_ha_mocks():
     ha_core = MagicMock()
     ha_core.HomeAssistant = MagicMock
@@ -37,9 +43,15 @@ def _setup_ha_mocks():
     ha_entity_registry = MagicMock()
     ha_device_registry = MagicMock()
 
+    ha_update_coordinator = MagicMock()
+    ha_update_coordinator.DataUpdateCoordinator = _MockDataUpdateCoordinator
+    ha_update_coordinator.CoordinatorEntity = MagicMock
+    ha_update_coordinator.UpdateFailed = type("UpdateFailed", (Exception,), {})
+
     ha_helpers = MagicMock()
     ha_helpers.entity_registry = ha_entity_registry
     ha_helpers.device_registry = ha_device_registry
+    ha_helpers.update_coordinator = ha_update_coordinator
 
     ha_selector = MagicMock()
     ha_selector.AreaSelector = MagicMock
@@ -62,6 +74,7 @@ def _setup_ha_mocks():
     sys.modules["homeassistant.helpers.entity_registry"] = ha_entity_registry
     sys.modules["homeassistant.helpers.device_registry"] = ha_device_registry
     sys.modules["homeassistant.helpers.selector"] = ha_selector
+    sys.modules["homeassistant.helpers.update_coordinator"] = ha_update_coordinator
 
     sys.modules["voluptuous"] = MagicMock()
 
