@@ -8,16 +8,13 @@ from homeassistant.components.switch import SwitchEntity
 from homeassistant.config_entries import ConfigEntry
 from homeassistant.core import HomeAssistant, callback
 from homeassistant.helpers.entity_platform import AddEntitiesCallback
-from homeassistant.helpers.event import (
-    async_track_entity_registry_updated_event,
-    async_track_state_change_event,
-)
+from homeassistant.helpers.event import async_track_state_change_event
 from homeassistant.helpers.restore_state import RestoreEntity
 from homeassistant.helpers.update_coordinator import CoordinatorEntity
 
 from .const import DEFAULT_COMMAND_TIMEOUT, DEFAULT_POSITION_THRESHOLD, DOMAIN
 from .coordinator import SunnyCoordinator, _window_key
-from .device import fallback_device_info, resolve_cover_device
+from .device import fallback_device_info, resolve_cover_device, track_pending_covers
 
 _LOGGER = logging.getLogger(__name__)
 
@@ -53,20 +50,7 @@ async def async_setup_entry(
             SunnyAutoControlSwitch(coordinator, name, idx, window_id, cover_entity_id, device_info)
         )
 
-    if pending_covers:
-
-        @callback
-        def _on_cover_registered(event):
-            entity_id = event.data.get("entity_id")
-            if entity_id in pending_covers:
-                pending_covers.discard(entity_id)
-                hass.async_create_task(hass.config_entries.async_reload(entry.entry_id))
-
-        entry.async_on_unload(
-            async_track_entity_registry_updated_event(
-                hass, set(pending_covers), _on_cover_registered
-            )
-        )
+    track_pending_covers(hass, entry, pending_covers)
 
     async_add_entities(entities)
 
