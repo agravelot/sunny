@@ -20,7 +20,7 @@ from .const import (
     DOMAIN,
 )
 from .coordinator import SunnyCoordinator, _window_key
-from .sensor import fallback_device_info, resolve_cover_device
+from .device import fallback_device_info, resolve_cover_device
 
 
 async def async_setup_entry(

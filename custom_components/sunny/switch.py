@@ -17,7 +17,7 @@ from homeassistant.helpers.update_coordinator import CoordinatorEntity
 
 from .const import DEFAULT_COMMAND_TIMEOUT, DEFAULT_POSITION_THRESHOLD, DOMAIN
 from .coordinator import SunnyCoordinator, _window_key
-from .sensor import fallback_device_info, resolve_cover_device
+from .device import fallback_device_info, resolve_cover_device
 
 _LOGGER = logging.getLogger(__name__)
 
