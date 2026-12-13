@@ -148,7 +148,6 @@ async def _handle_set_cloud_factor(hass: HomeAssistant, call: ServiceCall) -> No
         hass.config_entries.async_update_entry(entry, options=new_options)
         # Pas d'update listener sur l'entry (cf. AGENTS.md) : la valeur est
         # relue puis le coordinateur rafraîchi, jamais de rechargement.
-        coordinator.entry = hass.config_entries.async_get_entry(entry.entry_id)
 
     _LOGGER.info("set_cloud_factor value=%s sur %d entry(s)", value, len(coordinators))
     await asyncio.gather(*(co.async_request_refresh() for co in coordinators))
