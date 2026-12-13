@@ -9,7 +9,6 @@ from homeassistant.helpers.update_coordinator import CoordinatorEntity
 from .const import (
     DEFAULT_MAX_POSITION,
     DEFAULT_MIN_POSITION,
-    DOMAIN,
 )
 from .coordinator import SunnyCoordinator, _window_key
 from .device import fallback_device_info, resolve_cover_device, track_pending_covers
@@ -20,7 +19,7 @@ async def async_setup_entry(
     entry: ConfigEntry,
     async_add_entities: AddEntitiesCallback,
 ) -> None:
-    coordinator: SunnyCoordinator = hass.data[DOMAIN][entry.entry_id]
+    coordinator: SunnyCoordinator = entry.runtime_data
     windows = entry.options.get("windows", [])
 
     entities = []

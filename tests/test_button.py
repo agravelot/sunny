@@ -38,6 +38,10 @@ class _MockCoordinatorEntity:
 
 
 class _MockDataUpdateCoordinator:
+    # SunnyCoordinator hérite de DataUpdateCoordinator[dict[str, Any]] :
+    # le mock doit supporter la souscription.
+    __class_getitem__ = classmethod(lambda cls, item: cls)
+
     def __init__(self, *args, **kwargs):
         pass
 
