@@ -1098,7 +1098,7 @@ class TestCloudFactorAttenuation:
 
 
 class TestSunGuard:
-    """sun.sun absent ou sans élémentation/azimut → UpdateFailed, jamais de données figées."""
+    """sun.sun absent ou sans élévation/azimut → UpdateFailed, jamais de données figées."""
 
     def _make_coordinator(self, mock_hass):
         entry = MagicMock()
