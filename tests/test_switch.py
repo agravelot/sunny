@@ -501,6 +501,40 @@ class TestSunnyAutoControlSwitch:
         mock_hass.services.async_call.assert_called_once()
 
     @pytest.mark.asyncio
+    async def test_apply_staggered_matches_window_by_id(
+        self, switch_instance, mock_coordinator, mock_hass
+    ):
+        """Avant l'index positionnel, l'id stable résout la fenêtre."""
+        switch_instance._window_idx = 0
+        mock_coordinator.entry.options = {
+            "windows": [
+                {"name": "Autre0", "cover_entity": "cover.autre0", "id": "fid0"},
+                {"name": "Autre1", "cover_entity": "cover.autre1", "id": "fid1"},
+                {"name": "Test", "cover_entity": "cover.renamed", "id": "test_id"},
+            ]
+        }
+        mock_coordinator.stagger_delay = 4
+        mock_hass.services.async_call.reset_mock()
+        with patch("asyncio.sleep", new_callable=AsyncMock) as mock_sleep:
+            await switch_instance._apply_staggered("cover.test_shutter", 50)
+            mock_sleep.assert_awaited_once_with(8.0)
+        mock_hass.services.async_call.assert_called_once()
+
+    @pytest.mark.asyncio
+    async def test_apply_staggered_falls_back_to_positional_index(
+        self, switch_instance, mock_coordinator, mock_hass
+    ):
+        """Sans cover_entity ni id, l'index de construction reste le repli."""
+        switch_instance._window_idx = 1
+        mock_coordinator.entry.options = {"windows": [{"name": "Autre0"}, {"name": "Autre1"}]}
+        mock_coordinator.stagger_delay = 3
+        mock_hass.services.async_call.reset_mock()
+        with patch("asyncio.sleep", new_callable=AsyncMock) as mock_sleep:
+            await switch_instance._apply_staggered("cover.test_shutter", 50)
+            mock_sleep.assert_awaited_once_with(3.0)
+        mock_hass.services.async_call.assert_called_once()
+
+    @pytest.mark.asyncio
     async def test_apply_staggered_delegates_to_apply_position(
         self, switch_instance, mock_coordinator, mock_hass
     ):
