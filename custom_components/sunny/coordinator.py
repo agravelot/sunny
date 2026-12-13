@@ -18,6 +18,7 @@ from .const import (
     CONF_MAX_POSITION,
     CONF_MIN_POSITION,
     CONF_STAGGER_DELAY,
+    CONF_WEATHER_ENTITY,
     DEFAULT_CLOUD_FACTOR,
     DEFAULT_LIT_THRESHOLD,
     DEFAULT_LUX_HIGH,
@@ -367,9 +368,7 @@ class SunnyCoordinator(DataUpdateCoordinator[dict[str, Any]]):
             raise UpdateFailed("sun.sun sans elevation ou azimuth")
 
         weather_data = {"cloud_coverage": None, "weather_condition": None, "temperature": None}
-        weather_entity = self.entry.options.get("weather_entity") or self.entry.data.get(
-            "weather_entity"
-        )
+        weather_entity = self.entry.data.get(CONF_WEATHER_ENTITY)
         if weather_entity:
             weather = self.hass.states.get(weather_entity)
             if weather is None:
@@ -379,10 +378,7 @@ class SunnyCoordinator(DataUpdateCoordinator[dict[str, Any]]):
                 weather_data["weather_condition"] = weather.state
                 weather_data["temperature"] = weather.attributes.get("temperature")
 
-        cloud_factor = self.entry.options.get(
-            CONF_CLOUD_FACTOR,
-            self.entry.data.get(CONF_CLOUD_FACTOR, DEFAULT_CLOUD_FACTOR),
-        )
+        cloud_factor = self.entry.data.get(CONF_CLOUD_FACTOR, DEFAULT_CLOUD_FACTOR)
 
         results = {}
         lux_ctx: dict[str, dict] = {}

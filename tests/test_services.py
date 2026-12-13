@@ -516,7 +516,8 @@ class TestHandleSetCloudFactor:
             coord = MagicMock()
             entry = MagicMock()
             entry.entry_id = eid
-            entry.options = {"cloud_factor": current, "windows": []}
+            entry.options = {"windows": []}
+            entry.data = {"cloud_factor": current}
             entry.runtime_data = coord
             coord.entry = entry
             coord.async_request_refresh = AsyncMock()
@@ -524,8 +525,11 @@ class TestHandleSetCloudFactor:
             entries.append(entry)
         hass.config_entries.async_entries = MagicMock(return_value=entries)
 
-        def _update(entry, options=None, **kwargs):
-            entry.options = options
+        def _update(entry, options=None, data=None, **kwargs):
+            if options is not None:
+                entry.options = options
+            if data is not None:
+                entry.data = data
             return True
 
         hass.config_entries.async_update_entry.side_effect = _update
@@ -534,8 +538,8 @@ class TestHandleSetCloudFactor:
         call.data = {"value": 100.0}
         await svc._handle_set_cloud_factor(hass, call)
 
-        assert coordinators["entry1"].entry.options["cloud_factor"] == 100.0
-        assert coordinators["entry2"].entry.options["cloud_factor"] == 100.0
+        assert coordinators["entry1"].entry.data["cloud_factor"] == 100.0
+        assert coordinators["entry2"].entry.data["cloud_factor"] == 100.0
         for coord in coordinators.values():
             coord.async_request_refresh.assert_awaited_once()
 

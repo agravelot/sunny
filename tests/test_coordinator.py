@@ -1037,10 +1037,11 @@ class TestCloudFactorAttenuation:
     async def _run(self, mock_hass, cloud_factor: float, weather_attrs: dict) -> dict:
         entry = MagicMock()
         entry.entry_id = "test_entry"
-        entry.data = {}
-        entry.options = {
+        entry.data = {
             "cloud_factor": cloud_factor,
             "weather_entity": "weather.home",
+        }
+        entry.options = {
             "windows": [
                 {
                     "name": "salon",

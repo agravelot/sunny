@@ -386,10 +386,11 @@ class SunnyConfigFlow(config_entries.ConfigFlow, domain=DOMAIN):
                 return await self.async_step_window()
             return self.async_create_entry(
                 title="Sunny",
-                data={},
-                options={
+                data={
                     CONF_WEATHER_ENTITY: self.data.get(CONF_WEATHER_ENTITY, ""),
                     CONF_CLOUD_FACTOR: self.data.get(CONF_CLOUD_FACTOR, DEFAULT_CLOUD_FACTOR),
+                },
+                options={
                     CONF_WINDOWS: self.data[CONF_WINDOWS],
                 },
             )
@@ -605,15 +606,24 @@ class SunnyOptionsFlow(OptionsFlowWithReload):
 
     async def async_step_weather(self, user_input: dict[str, Any] | None = None):
         if user_input is not None:
-            self.data[CONF_WEATHER_ENTITY] = user_input.get(CONF_WEATHER_ENTITY, "")
-            self.data[CONF_CLOUD_FACTOR] = user_input.get(CONF_CLOUD_FACTOR, DEFAULT_CLOUD_FACTOR)
+            # weather_entity/cloud_factor sont des données d'entry :
+            # async_create_entry n'écrit que les options, on écrit donc
+            # directement entry.data. OptionsFlowWithReload ne recharge que
+            # si les options changent → rafraîchissement explicite du
+            # coordinateur.
+            self.hass.config_entries.async_update_entry(
+                self.entry,
+                data={
+                    **self.entry.data,
+                    CONF_WEATHER_ENTITY: user_input.get(CONF_WEATHER_ENTITY, ""),
+                    CONF_CLOUD_FACTOR: user_input.get(CONF_CLOUD_FACTOR, DEFAULT_CLOUD_FACTOR),
+                },
+            )
+            await self.entry.runtime_data.async_request_refresh()
             return await self.async_step_init()
 
-        current = self.data.get(CONF_WEATHER_ENTITY) or self.entry.data.get(CONF_WEATHER_ENTITY, "")
-        current_factor = self.data.get(
-            CONF_CLOUD_FACTOR,
-            self.entry.data.get(CONF_CLOUD_FACTOR, DEFAULT_CLOUD_FACTOR),
-        )
+        current = self.entry.data.get(CONF_WEATHER_ENTITY, "")
+        current_factor = self.entry.data.get(CONF_CLOUD_FACTOR, DEFAULT_CLOUD_FACTOR)
         return self.async_show_form(
             step_id="weather",
             data_schema=vol.Schema(
