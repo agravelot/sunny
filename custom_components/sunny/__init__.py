@@ -29,12 +29,12 @@ async def async_setup(hass: HomeAssistant, config: dict) -> bool:
     return True
 
 
-def _migrate_window_ids(entry: ConfigEntry) -> dict | None:
+def _migrate_window_ids(options: dict) -> dict | None:
     """Ajoute un champ 'id' stable aux fenêtres qui n'en ont pas encore.
 
     Retourne les nouvelles options si une migration a eu lieu, None sinon.
     """
-    windows = list(entry.options.get("windows", []))
+    windows = list(options.get("windows", []))
     migrated = False
 
     for idx, win in enumerate(windows):
@@ -48,17 +48,17 @@ def _migrate_window_ids(entry: ConfigEntry) -> dict | None:
     if not migrated:
         return None
 
-    new_options = dict(entry.options)
+    new_options = dict(options)
     new_options["windows"] = windows
     return new_options
 
 
-def _migrate_screen_to_obstacles(entry: ConfigEntry) -> dict | None:
+def _migrate_screen_to_obstacles(options: dict) -> dict | None:
     """Convertit screen_distance > 0 en obstacle frontal.
 
     Retourne les nouvelles options si une migration a eu lieu, None sinon.
     """
-    windows = list(entry.options.get("windows", []))
+    windows = list(options.get("windows", []))
     migrated = False
 
     for idx, win in enumerate(windows):
@@ -86,7 +86,7 @@ def _migrate_screen_to_obstacles(entry: ConfigEntry) -> dict | None:
     if not migrated:
         return None
 
-    new_options = dict(entry.options)
+    new_options = dict(options)
     new_options["windows"] = windows
     return new_options
 
@@ -94,12 +94,12 @@ def _migrate_screen_to_obstacles(entry: ConfigEntry) -> dict | None:
 _OBSTACLE_KEY_MAP = {"ox1": "x1", "oy1": "y1", "oz1": "z1", "ox2": "x2", "oy2": "y2", "oz2": "z2"}
 
 
-def _migrate_obstacle_keys(entry: ConfigEntry) -> dict | None:
+def _migrate_obstacle_keys(options: dict) -> dict | None:
     """Convertit les clés d'obstacles ox1… → x1… (format canonique du moteur).
 
     Retourne les nouvelles options si une migration a eu lieu, None sinon.
     """
-    windows = list(entry.options.get("windows", []))
+    windows = list(options.get("windows", []))
     migrated = False
 
     for idx, win in enumerate(windows):
@@ -120,26 +120,28 @@ def _migrate_obstacle_keys(entry: ConfigEntry) -> dict | None:
     if not migrated:
         return None
 
-    new_options = dict(entry.options)
+    new_options = dict(options)
     new_options["windows"] = windows
     return new_options
 
 
 async def async_setup_entry(hass: HomeAssistant, entry: ConfigEntry) -> bool:
-    new_options = _migrate_window_ids(entry)
-    if new_options is not None:
-        _LOGGER.info("Migration des IDs de fenêtres effectuée")
-        hass.config_entries.async_update_entry(entry, options=new_options)
+    # Les migrations s'enchaînent sur le même dictionnaire d'options pour
+    # n'écrire sur le disque (et notifier les listeners) qu'une seule fois.
+    options = dict(entry.options)
+    migrations = (
+        (_migrate_window_ids, "Migration des IDs de fenêtres"),
+        (_migrate_screen_to_obstacles, "Migration screen_distance → obstacles"),
+        (_migrate_obstacle_keys, "Migration des clés d'obstacles"),
+    )
+    for migrate, message in migrations:
+        new_options = migrate(options)
+        if new_options is not None:
+            _LOGGER.info("%s effectuée", message)
+            options = new_options
 
-    new_options = _migrate_screen_to_obstacles(entry)
-    if new_options is not None:
-        _LOGGER.info("Migration screen_distance → obstacles effectuée")
-        hass.config_entries.async_update_entry(entry, options=new_options)
-
-    new_options = _migrate_obstacle_keys(entry)
-    if new_options is not None:
-        _LOGGER.info("Migration des clés d'obstacles effectuée")
-        hass.config_entries.async_update_entry(entry, options=new_options)
+    if options != entry.options:
+        hass.config_entries.async_update_entry(entry, options=options)
 
     coordinator = SunnyCoordinator(hass, entry)
     await coordinator.async_config_entry_first_refresh()
