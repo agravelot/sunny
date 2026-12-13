@@ -1,7 +1,5 @@
 """Plateforme capteur pour l'intégration Sunny."""
 
-import logging
-
 from homeassistant.components.sensor import (
     SensorEntity,
     SensorStateClass,
@@ -16,8 +14,6 @@ from homeassistant.helpers.update_coordinator import CoordinatorEntity
 from .coordinator import SunnyCoordinator, _window_key
 from .device import fallback_device_info, resolve_cover_device, track_pending_covers
 from .strategies import STRATEGIES
-
-_LOGGER = logging.getLogger(__name__)
 
 
 def _create_window_entities(
