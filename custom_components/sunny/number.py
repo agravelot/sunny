@@ -6,6 +6,7 @@ from homeassistant.components.number import (
 )
 from homeassistant.config_entries import ConfigEntry
 from homeassistant.core import HomeAssistant
+from homeassistant.helpers.device_registry import DeviceInfo
 from homeassistant.helpers.entity_platform import AddEntitiesCallback
 from homeassistant.helpers.update_coordinator import CoordinatorEntity
 
@@ -69,7 +70,7 @@ class SunnyBasePositionNumber(CoordinatorEntity, NumberEntity):
         window_name: str,
         window_idx: int,
         window_id: str,
-        device_info,
+        device_info: DeviceInfo,
         number_type: str,
     ) -> None:
         super().__init__(coordinator)
@@ -118,7 +119,8 @@ class SunnyBasePositionNumber(CoordinatorEntity, NumberEntity):
         raise NotImplementedError
 
     async def async_set_native_value(self, value: float) -> None:
-        int_value = int(value)
+        # round() et non int() : int() tronquait (25.6 → 25).
+        int_value = round(value)
         new_options = dict(self.coordinator.entry.options)
         windows = list(new_options.get("windows", []))
         idx = self._resolve_window_index(windows)
@@ -141,7 +143,7 @@ class SunnyMinPositionNumber(SunnyBasePositionNumber):
         window_name: str,
         window_idx: int,
         window_id: str,
-        device_info,
+        device_info: DeviceInfo,
     ) -> None:
         super().__init__(
             coordinator, window_name, window_idx, window_id, device_info, "min_position"
@@ -166,7 +168,7 @@ class SunnyMaxPositionNumber(SunnyBasePositionNumber):
         window_name: str,
         window_idx: int,
         window_id: str,
-        device_info,
+        device_info: DeviceInfo,
     ) -> None:
         super().__init__(
             coordinator, window_name, window_idx, window_id, device_info, "max_position"
@@ -191,7 +193,7 @@ class SunnyMaxIlluminationNumber(SunnyBasePositionNumber):
         window_name: str,
         window_idx: int,
         window_id: str,
-        device_info,
+        device_info: DeviceInfo,
     ) -> None:
         super().__init__(
             coordinator, window_name, window_idx, window_id, device_info, "max_illumination"

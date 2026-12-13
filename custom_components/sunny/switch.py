@@ -3,10 +3,12 @@
 import asyncio
 import logging
 import time
+from typing import Any
 
 from homeassistant.components.switch import SwitchEntity
 from homeassistant.config_entries import ConfigEntry
 from homeassistant.core import HomeAssistant, callback
+from homeassistant.helpers.device_registry import DeviceInfo
 from homeassistant.helpers.entity_platform import AddEntitiesCallback
 from homeassistant.helpers.event import async_track_state_change_event
 from homeassistant.helpers.restore_state import RestoreEntity
@@ -68,7 +70,7 @@ class SunnyAutoControlSwitch(CoordinatorEntity, SwitchEntity, RestoreEntity):
         window_idx: int,
         window_id: str,
         cover_entity_id: str,
-        device_info,
+        device_info: DeviceInfo,
     ) -> None:
         super().__init__(coordinator)
         self._window_name = window_name
@@ -359,7 +361,7 @@ class SunnyAutoControlSwitch(CoordinatorEntity, SwitchEntity, RestoreEntity):
             self._window_name,
         )
 
-    async def async_turn_on(self, **kwargs) -> None:
+    async def async_turn_on(self, **kwargs: Any) -> None:
         self._attr_is_on = True
         data = self.coordinator.data.get(self._window_id)
         if data:
