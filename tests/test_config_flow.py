@@ -4,6 +4,8 @@ import sys
 from pathlib import Path
 from unittest.mock import MagicMock
 
+import pytest
+
 SRC = Path(__file__).resolve().parent.parent / "custom_components" / "sunny"
 sys.path.insert(0, str(SRC.parent))
 
@@ -175,3 +177,84 @@ class TestOptionsFlowDeepCopy:
         flow.data["windows"].append({"name": "Bureau"})
 
         assert config_entry.options["windows"] == [{"name": "Salon"}]
+
+
+# ---------------------------------------------------------------------------
+# Régression : index de fenêtre périmé dans async_step_edit_window
+# ---------------------------------------------------------------------------
+
+
+def _make_options_flow(windows: list[dict]) -> cfg.SunnyOptionsFlow:
+    config_entry = MagicMock()
+    config_entry.entry_id = "test_entry"
+    config_entry.options = {"windows": windows}
+    flow = cfg.SunnyOptionsFlow(config_entry)
+    flow.async_show_form = MagicMock(return_value={"type": "form"})
+    return flow
+
+
+class TestEditWindowStaleIndex:
+    """Régression : si la fenêtre éditée disparaît entre deux étapes (index
+    périmé), le flow doit abandonner l'édition et revenir à l'accueil au lieu
+    de planter sur un index hors limites ou de réinventer la fenêtre."""
+
+    @pytest.mark.asyncio
+    async def test_stale_index_on_submit_returns_to_init(self):
+        windows = [{"name": "Salon", "cover_entity": "cover.salon"}]
+        flow = _make_options_flow(windows)
+        flow._editing = 5  # index périmé (fenêtre supprimée entre les étapes)
+
+        result = await flow.async_step_edit_window({"name": "Salon", "cover_entity": "cover.salon"})
+
+        assert result == {"type": "form"}
+        assert flow.async_show_form.call_args.kwargs["step_id"] == "init"
+        assert flow._editing is None
+        # Aucune fenêtre réinventée ni modifiée.
+        assert flow.data["windows"] == windows
+
+    @pytest.mark.asyncio
+    async def test_none_index_on_submit_returns_to_init(self):
+        windows = [{"name": "Salon", "cover_entity": "cover.salon"}]
+        flow = _make_options_flow(windows)
+        flow._editing = None
+
+        result = await flow.async_step_edit_window({"name": "Salon", "cover_entity": "cover.salon"})
+
+        assert result == {"type": "form"}
+        assert flow.async_show_form.call_args.kwargs["step_id"] == "init"
+        assert flow.data["windows"] == windows
+
+    @pytest.mark.asyncio
+    async def test_stale_index_on_display_returns_to_init(self):
+        windows = [{"name": "Salon", "cover_entity": "cover.salon"}]
+        flow = _make_options_flow(windows)
+        flow._editing = 3
+
+        result = await flow.async_step_edit_window()
+
+        assert result == {"type": "form"}
+        assert flow.async_show_form.call_args.kwargs["step_id"] == "init"
+
+    @pytest.mark.asyncio
+    async def test_valid_index_merges_preserving_id_and_obstacles(self):
+        """Un index valide fusionne sans effacer 'id' ni 'obstacles'."""
+        windows = [
+            {
+                "name": "Salon",
+                "cover_entity": "cover.salon",
+                "id": "cover.salon",
+                "obstacles": [{"x1": 1.0, "y1": 2.0, "z1": 0.0, "x2": 3.0, "y2": 4.0, "z2": 1.0}],
+            }
+        ]
+        flow = _make_options_flow(windows)
+        flow._editing = 0
+
+        result = await flow.async_step_edit_window(
+            {"name": "Salon", "cover_entity": "cover.salon", "orientation": 180.0}
+        )
+
+        assert result == {"type": "form"}
+        win = flow.data["windows"][0]
+        assert win["orientation"] == 180.0
+        assert win["id"] == "cover.salon"
+        assert win["obstacles"] == windows[0]["obstacles"]
