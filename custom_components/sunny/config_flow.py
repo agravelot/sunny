@@ -494,6 +494,13 @@ class SunnyOptionsFlow(OptionsFlowWithReload):
         return self.async_show_form(step_id="init", data_schema=schema)
 
     async def async_step_edit_window(self, user_input: dict[str, Any] | None = None):
+        # L'index de fenêtre peut être périmé (fenêtre supprimée entre deux
+        # étapes du flow) : on abandonne l'édition plutôt que de réinventer
+        # une fenêtre supprimée ou de planter sur un index hors limites.
+        if self._editing is None or not (0 <= self._editing < len(self.data[CONF_WINDOWS])):
+            self._editing = None
+            return await self.async_step_init()
+
         if user_input is not None:
             name = user_input.get(CONF_WINDOW_NAME, DEFAULT_NAME)
 
@@ -527,12 +534,8 @@ class SunnyOptionsFlow(OptionsFlowWithReload):
 
             # Fusionne avec l'existant : le formulaire n'expose pas 'obstacles'
             # ni 'id' — un remplacement intégral les effacerait définitivement.
-            old_win = (
-                self.data[CONF_WINDOWS][self._editing]
-                if self._editing is not None and self._editing < len(self.data[CONF_WINDOWS])
-                else {}
-            )
-            current = dict(self.data[CONF_WINDOWS][self._editing])
+            old_win = self.data[CONF_WINDOWS][self._editing]
+            current = dict(old_win)
             current.update(user_input)
             self.data[CONF_WINDOWS][self._editing] = current
 
@@ -552,10 +555,7 @@ class SunnyOptionsFlow(OptionsFlowWithReload):
             self._editing = None
             return await self.async_step_init()
 
-        if self._editing is not None and self._editing < len(self.data[CONF_WINDOWS]):
-            current = self.data[CONF_WINDOWS][self._editing]
-        else:
-            current = {}
+        current = self.data[CONF_WINDOWS][self._editing]
 
         return self.async_show_form(
             step_id="edit_window",
