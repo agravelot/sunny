@@ -2,6 +2,7 @@
 
 import logging
 from datetime import UTC, datetime
+from typing import Any
 
 from homeassistant.config_entries import ConfigEntry
 from homeassistant.core import HomeAssistant
@@ -78,7 +79,7 @@ def _merge_sensor_groups(resolved: dict[str, set[str]]) -> list[list[str]]:
     return groups
 
 
-class SunnyCoordinator(DataUpdateCoordinator):
+class SunnyCoordinator(DataUpdateCoordinator[dict[str, Any]]):
     """Coordinateur qui recalcule l'ensoleillement à la demande.
 
     Aucun polling : le recalcul a lieu au setup puis à chaque appel du

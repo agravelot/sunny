@@ -17,6 +17,10 @@ sys.path.insert(0, str(SRC.parent))
 
 
 class _MockDataUpdateCoordinator:
+    # SunnyCoordinator hérite de DataUpdateCoordinator[dict[str, Any]] :
+    # le mock doit supporter la souscription.
+    __class_getitem__ = classmethod(lambda cls, item: cls)
+
     def __init__(self, *args, **kwargs):
         self.update_interval = kwargs.get("update_interval")
 

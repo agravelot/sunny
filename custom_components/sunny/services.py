@@ -10,6 +10,7 @@ from homeassistant.helpers import config_validation as cv
 from homeassistant.helpers import entity_registry as er
 
 from .const import CONF_CLOUD_FACTOR, DEFAULT_CLOUD_FACTOR, DOMAIN
+from .coordinator import SunnyCoordinator
 
 _LOGGER = logging.getLogger(__name__)
 
@@ -122,9 +123,18 @@ async def _handle_set_auto_control(hass: HomeAssistant, call: ServiceCall) -> No
     )
 
 
+def _loaded_coordinators(hass: HomeAssistant) -> list[SunnyCoordinator]:
+    """Coordinateurs des entries Sunny chargées (runtime_data)."""
+    return [
+        entry.runtime_data
+        for entry in hass.config_entries.async_entries(DOMAIN)
+        if entry.runtime_data is not None
+    ]
+
+
 async def _handle_refresh(call: ServiceCall) -> None:
     hass = call.hass
-    coordinators = list(hass.data.get(DOMAIN, {}).values())
+    coordinators = _loaded_coordinators(hass)
     if not coordinators:
         _LOGGER.warning("Aucune entry Sunny chargée, refresh ignoré")
         return
@@ -134,7 +144,7 @@ async def _handle_refresh(call: ServiceCall) -> None:
 async def _handle_set_cloud_factor(hass: HomeAssistant, call: ServiceCall) -> None:
     """Règle l'influence des nuages de toutes les entries Sunny."""
     value = call.data["value"]
-    coordinators = list(hass.data.get(DOMAIN, {}).values())
+    coordinators = _loaded_coordinators(hass)
     if not coordinators:
         _LOGGER.warning("Aucune entry Sunny chargée, set_cloud_factor ignoré")
         return

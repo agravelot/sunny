@@ -431,24 +431,27 @@ class TestHandleRefresh:
     @pytest.mark.asyncio
     async def test_refreshes_all_coordinators(self):
         hass = _make_hass()
-        co1 = MagicMock()
-        co1.async_refresh = AsyncMock()
-        co2 = MagicMock()
-        co2.async_refresh = AsyncMock()
-        hass.data = {svc.DOMAIN: {"entry1": co1, "entry2": co2}}
+        entries = []
+        for _ in range(2):
+            co = MagicMock()
+            co.async_refresh = AsyncMock()
+            entry = MagicMock()
+            entry.runtime_data = co
+            entries.append(entry)
+        hass.config_entries.async_entries = MagicMock(return_value=entries)
 
         call = MagicMock()
         call.data = {}
         call.hass = hass
         await svc._handle_refresh(call)
 
-        co1.async_refresh.assert_awaited_once()
-        co2.async_refresh.assert_awaited_once()
+        for entry in entries:
+            entry.runtime_data.async_refresh.assert_awaited_once()
 
     @pytest.mark.asyncio
     async def test_no_entries_noop(self):
         hass = _make_hass()
-        hass.data = {}
+        hass.config_entries.async_entries = MagicMock(return_value=[])
 
         call = MagicMock()
         call.data = {}
@@ -476,7 +479,9 @@ class TestRegisterServices:
         hass.services.has_service.return_value = False
         co = MagicMock()
         co.async_refresh = AsyncMock()
-        hass.data = {svc.DOMAIN: {"entry1": co}}
+        entry = MagicMock()
+        entry.runtime_data = co
+        hass.config_entries.async_entries = MagicMock(return_value=[entry])
 
         svc.async_register_services(hass)
 
@@ -506,15 +511,18 @@ class TestHandleSetCloudFactor:
     async def test_updates_all_entries_and_refreshes(self):
         hass = _make_hass()
         coordinators = {}
+        entries = []
         for eid, current in [("entry1", 0.0), ("entry2", 50.0)]:
             coord = MagicMock()
             entry = MagicMock()
             entry.entry_id = eid
             entry.options = {"cloud_factor": current, "windows": []}
+            entry.runtime_data = coord
             coord.entry = entry
             coord.async_request_refresh = AsyncMock()
             coordinators[eid] = coord
-        hass.data = {svc.DOMAIN: coordinators}
+            entries.append(entry)
+        hass.config_entries.async_entries = MagicMock(return_value=entries)
 
         def _update(entry, options=None, **kwargs):
             entry.options = options
@@ -534,7 +542,7 @@ class TestHandleSetCloudFactor:
     @pytest.mark.asyncio
     async def test_no_entries_is_noop(self):
         hass = _make_hass()
-        hass.data = {}
+        hass.config_entries.async_entries = MagicMock(return_value=[])
 
         call = MagicMock()
         call.data = {"value": 10.0}
