@@ -459,7 +459,7 @@ class TestHandleRefresh:
         entries = []
         for _ in range(2):
             co = MagicMock()
-            co.async_request_refresh = AsyncMock()
+            co.async_refresh = AsyncMock()
             entry = MagicMock()
             entry.runtime_data = co
             entries.append(entry)
@@ -471,7 +471,7 @@ class TestHandleRefresh:
         await svc._handle_refresh(call)
 
         for entry in entries:
-            entry.runtime_data.async_request_refresh.assert_awaited_once()
+            entry.runtime_data.async_refresh.assert_awaited_once()
 
     @pytest.mark.asyncio
     async def test_no_entries_noop(self):
@@ -503,7 +503,7 @@ class TestRegisterServices:
         hass = _make_hass()
         hass.services.has_service.return_value = False
         co = MagicMock()
-        co.async_request_refresh = AsyncMock()
+        co.async_refresh = AsyncMock()
         entry = MagicMock()
         entry.runtime_data = co
         hass.config_entries.async_loaded_entries = MagicMock(return_value=[entry])
@@ -520,7 +520,7 @@ class TestRegisterServices:
         call.hass = hass
         await handlers[0](call)
 
-        co.async_request_refresh.assert_awaited_once()
+        co.async_refresh.assert_awaited_once()
 
     def test_skips_when_already_registered(self):
         hass = _make_hass()

@@ -146,7 +146,10 @@ async def _handle_refresh(call: ServiceCall) -> None:
     if not coordinators:
         _LOGGER.warning("Aucune entry Sunny chargée, refresh ignoré")
         return
-    await asyncio.gather(*(co.async_request_refresh() for co in coordinators))
+    # async_refresh() et non async_request_refresh() : le debouncer du
+    # coordinateur (10 s) retarderait le recalcul et rendrait le service
+    # non déterministe côté automation (cf. spec du 2026-09-02).
+    await asyncio.gather(*(co.async_refresh() for co in coordinators))
 
 
 async def _handle_set_cloud_factor(hass: HomeAssistant, call: ServiceCall) -> None:
