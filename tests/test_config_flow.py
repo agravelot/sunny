@@ -2,7 +2,7 @@
 
 import sys
 from pathlib import Path
-from unittest.mock import MagicMock
+from unittest.mock import AsyncMock, MagicMock
 
 import pytest
 
@@ -258,3 +258,52 @@ class TestEditWindowStaleIndex:
         assert win["orientation"] == 180.0
         assert win["id"] == "cover.salon"
         assert win["obstacles"] == windows[0]["obstacles"]
+
+
+class _NotLoadedEntry:
+    """Entry jamais chargée : aucun attribut runtime_data."""
+
+    entry_id = "test_entry"
+    options = {"windows": []}
+    data: dict = {}
+
+
+class TestWeatherStep:
+    """weather_entity/cloud_factor sont des données d'entry, pas des options."""
+
+    @pytest.mark.asyncio
+    async def test_submit_writes_entry_data_and_refreshes(self):
+        flow = _make_options_flow([])
+        flow.hass = MagicMock()
+        flow.entry.data = {}
+        coordinator = MagicMock()
+        coordinator.async_request_refresh = AsyncMock()
+        flow.entry.runtime_data = coordinator
+
+        result = await flow.async_step_weather(
+            {cfg.CONF_WEATHER_ENTITY: "weather.home", cfg.CONF_CLOUD_FACTOR: 40}
+        )
+
+        assert result == {"type": "form"}
+        assert flow.async_show_form.call_args.kwargs["step_id"] == "init"
+        call = flow.hass.config_entries.async_update_entry.call_args
+        assert call.args[0] is flow.entry
+        assert call.kwargs["data"] == {
+            cfg.CONF_WEATHER_ENTITY: "weather.home",
+            cfg.CONF_CLOUD_FACTOR: 40,
+        }
+        coordinator.async_request_refresh.assert_awaited_once()
+        # Les réglages météo ne vont pas dans les options.
+        assert cfg.CONF_WEATHER_ENTITY not in flow.entry.options
+
+    @pytest.mark.asyncio
+    async def test_submit_on_not_loaded_entry_does_not_crash(self):
+        flow = _make_options_flow([])
+        flow.hass = MagicMock()
+        flow.entry = _NotLoadedEntry()
+
+        result = await flow.async_step_weather({cfg.CONF_CLOUD_FACTOR: 30})
+
+        assert result == {"type": "form"}
+        assert flow.async_show_form.call_args.kwargs["step_id"] == "init"
+        flow.hass.config_entries.async_update_entry.assert_called_once()

@@ -619,7 +619,12 @@ class SunnyOptionsFlow(OptionsFlowWithReload):
                     CONF_CLOUD_FACTOR: user_input.get(CONF_CLOUD_FACTOR, DEFAULT_CLOUD_FACTOR),
                 },
             )
-            await self.entry.runtime_data.async_request_refresh()
+            # L'entry peut ne pas être chargée (setup en échec) : runtime_data
+            # n'existe alors pas encore et la lecture lèverait AttributeError
+            # après avoir déjà persisté le changement.
+            coordinator = getattr(self.entry, "runtime_data", None)
+            if coordinator is not None:
+                await coordinator.async_request_refresh()
             return await self.async_step_init()
 
         current = self.entry.data.get(CONF_WEATHER_ENTITY, "")
