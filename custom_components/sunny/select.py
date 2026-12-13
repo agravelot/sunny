@@ -9,7 +9,7 @@ from homeassistant.helpers.update_coordinator import CoordinatorEntity
 
 from .const import DOMAIN
 from .coordinator import SunnyCoordinator, _window_key
-from .sensor import fallback_device_info, resolve_cover_device
+from .device import fallback_device_info, resolve_cover_device
 from .strategies import STRATEGY_OPTIONS
 
 
