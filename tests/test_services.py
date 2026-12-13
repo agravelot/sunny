@@ -24,8 +24,15 @@ ha_entity_registry = MagicMock()
 
 ha_area_registry = MagicMock()
 
+
+class _MockDataUpdateCoordinator:
+    # coordinator.py déclare DataUpdateCoordinator[dict[str, Any]] :
+    # le mock doit supporter la souscription (comme dans les autres tests).
+    __class_getitem__ = classmethod(lambda cls, item: cls)
+
+
 ha_update_coordinator = MagicMock()
-ha_update_coordinator.DataUpdateCoordinator = MagicMock
+ha_update_coordinator.DataUpdateCoordinator = _MockDataUpdateCoordinator
 ha_update_coordinator.CoordinatorEntity = MagicMock
 ha_update_coordinator.UpdateFailed = type("UpdateFailed", (Exception,), {})
 
