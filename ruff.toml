@@ -1,6 +1,10 @@
 target-version = "py313"
 line-length = 100
 
+# Docs de planification historiques : exclus de ruff (aligné avec la gitignore
+# globale du propriétaire, qui exclut déjà docs/superpowers localement).
+extend-exclude = ["docs/superpowers"]
+
 lint.select = [
     "F",    # pyflakes — bugs
     "E",    # pycodestyle — errors
