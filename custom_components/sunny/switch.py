@@ -1,4 +1,4 @@
-"""Plateforme switch pour l'intégration Sunny."""
+"""Switch platform for the Sunny integration."""
 
 import asyncio
 import logging
@@ -40,9 +40,9 @@ async def async_setup_entry(
         if cover_entity_id:
             device_info = await resolve_cover_device(hass, entry, cover_entity_id, name)
             if device_info is None:
-                # Cover pas encore enregistré : on diffère la création (comme
-                # sensor/select/number/button) plutôt que de créer un device
-                # fallback orphelin qui resterait après l'arrivée du cover.
+                # Cover not yet registered: defer creation (like
+                # sensor/select/number/button) rather than creating an orphan
+                # fallback device that would remain after the cover arrives.
                 pending_covers.add(cover_entity_id)
                 continue
         else:
@@ -58,7 +58,7 @@ async def async_setup_entry(
 
 
 class SunnyAutoControlSwitch(CoordinatorEntity, SwitchEntity, RestoreEntity):
-    """Switch pour activer/désactiver le pilotage automatique d'un store."""
+    """Switch to enable/disable a blind's auto control."""
 
     _attr_icon = "mdi:auto-fix"
     _attr_has_entity_name = True
@@ -91,7 +91,7 @@ class SunnyAutoControlSwitch(CoordinatorEntity, SwitchEntity, RestoreEntity):
         self._command_moved: bool = False
 
     def _set_command_target(self, position: int, threshold: int) -> None:
-        """Enregistre la cible suivie par le pilotage auto avec une échéance."""
+        """Record the target tracked by auto control with a deadline."""
         self._command_target = position
         self._command_threshold = threshold
         self._command_expires_at = time.monotonic() + float(
@@ -102,12 +102,12 @@ class SunnyAutoControlSwitch(CoordinatorEntity, SwitchEntity, RestoreEntity):
         self._command_moved = False
 
     def _release_command(self) -> None:
-        """Termine une commande auto arrivée à destination.
+        """End an auto command that has reached its destination.
 
-        La cible est conservée dans `_last_command_target` pour que les
-        events de settle qui suivent l'arrivée ne soient pas interprétés
-        comme une intervention manuelle (le snapshot `desired_position` du
-        coordinateur peut avoir dérivé pendant le mouvement, ex. lux_target).
+        The target is kept in `_last_command_target` so that the settle
+        events following the arrival are not interpreted
+        as a manual intervention (the coordinator's `desired_position`
+        snapshot may have drifted during the movement, e.g. lux_target).
         """
         if self._command_target is not None:
             self._last_command_target = self._command_target
@@ -175,14 +175,14 @@ class SunnyAutoControlSwitch(CoordinatorEntity, SwitchEntity, RestoreEntity):
         if new_position is None:
             return
 
-        # Suppression des événements pendant que le cover rejoint la cible auto,
-        # sauf en cas d'intervention manuelle.
+        # Suppress events while the cover reaches the auto target,
+        # except in case of manual intervention.
         if self._command_target is not None:
             if abs(new_position - self._command_target) <= self._command_threshold:
-                # Une intégration peut publier la position CIBLE dès la commande,
-                # avant tout déplacement (MQTT/Zigbee2MQTT). N'accepter l'arrivée
-                # qu'après un vrai mouvement, sinon le premier événement physique
-                # serait pris pour une intervention manuelle.
+                # An integration may publish the TARGET position right on command,
+                # before any movement (MQTT/Zigbee2MQTT). Accept the arrival
+                # only after a real movement, otherwise the first physical event
+                # would be taken for a manual intervention.
                 if self._command_moved or self._command_start_position is None:
                     self._release_command()
                 return
@@ -207,9 +207,9 @@ class SunnyAutoControlSwitch(CoordinatorEntity, SwitchEntity, RestoreEntity):
             )
             if not self._position_differs(new_position, desired, threshold):
                 return
-            # Event de settle juste après l'arrivée : la position désirée peut
-            # avoir été recalculée pendant le mouvement → ne pas désactiver si
-            # le volet est bien à la cible auto précédente.
+            # Settle event right after arrival: the desired position may
+            # have been recomputed during the movement → do not disable if
+            # the blind is indeed at the previous auto target.
             if (
                 self._last_command_target is not None
                 and abs(new_position - self._last_command_target) <= threshold
@@ -220,7 +220,7 @@ class SunnyAutoControlSwitch(CoordinatorEntity, SwitchEntity, RestoreEntity):
         self.async_write_ha_state()
 
     def _resolve_window_index(self, windows: list[dict]) -> int | None:
-        """Index courant de la fenêtre : cover_entity → id → index positionnel."""
+        """Current window index: cover_entity → id → positional index."""
         if self._cover_entity_id:
             for i, w in enumerate(windows):
                 if w.get("cover_entity") == self._cover_entity_id:
@@ -232,8 +232,8 @@ class SunnyAutoControlSwitch(CoordinatorEntity, SwitchEntity, RestoreEntity):
         return self._window_idx if 0 <= self._window_idx < len(windows) else None
 
     async def _apply_staggered(self, cover_entity: str, position: int) -> None:
-        # Index résolu depuis les options courantes : l'index positionnel de
-        # construction devient obsolète quand une fenêtre est retirée.
+        # Index resolved from the current options: the positional index
+        # from construction becomes stale when a window is removed.
         windows = self.coordinator.entry.options.get("windows", [])
         idx = self._resolve_window_index(windows)
         delay = (idx if idx is not None else 0) * self.coordinator.stagger_delay
@@ -283,13 +283,13 @@ class SunnyAutoControlSwitch(CoordinatorEntity, SwitchEntity, RestoreEntity):
             return None
 
     def _expired(self) -> bool:
-        """True si la commande auto en cours a dépassé son échéance."""
+        """True if the current auto command has passed its deadline."""
         return bool(self._command_expires_at) and time.monotonic() > self._command_expires_at
 
     def _command_was_overridden(
         self, desired_position: int, threshold: int, cover_entity: str
     ) -> bool:
-        """True si, après expiration, le cover n'est pas à la position désirée."""
+        """True if, after expiry, the cover is not at the desired position."""
         state = self.hass.states.get(cover_entity)
         if state is None or state.state in ("unavailable", "unknown"):
             return False
@@ -300,7 +300,7 @@ class SunnyAutoControlSwitch(CoordinatorEntity, SwitchEntity, RestoreEntity):
 
     @staticmethod
     def _position_differs(current: int, desired: int, threshold: int) -> bool:
-        """True si la position actuelle diffère vraiment de la position désirée."""
+        """True if the current position really differs from the desired position."""
         if abs(current - desired) <= threshold:
             return False
         if desired in (0, 100) and current == desired:
@@ -310,10 +310,10 @@ class SunnyAutoControlSwitch(CoordinatorEntity, SwitchEntity, RestoreEntity):
     def _manual_intervention(
         self, old_state, new_state, new_position: int, was_moved: bool = True
     ) -> bool:
-        """True si le mouvement du cover ne vient pas du pilotage auto.
+        """True if the cover movement does not come from auto control.
 
-        Signaux : éloignement de la cible, commande expirée, ou arrivée à
-        l'arrêt sur une position différente de la cible.
+        Signals: moving away from the target, expired command, or arrival at
+        rest on a position different from the target.
         """
         target = self._command_target
         tolerance = self._command_threshold
@@ -322,8 +322,8 @@ class SunnyAutoControlSwitch(CoordinatorEntity, SwitchEntity, RestoreEntity):
         old_position = self._resolve_position(old_state) if old_state is not None else None
         if old_position is None:
             return False
-        # Position précédente déjà sur la cible sans mouvement observé depuis la
-        # commande : cible publiée en avance (optimiste), pas une preuve.
+        # Previous position already at the target without any observed movement
+        # since the command: target published in advance (optimistic), not proof.
         if (
             abs(old_position - target) <= tolerance
             and self._command_start_position is not None
@@ -341,7 +341,7 @@ class SunnyAutoControlSwitch(CoordinatorEntity, SwitchEntity, RestoreEntity):
 
     @staticmethod
     def _is_settle_transition(old_state, new_state) -> bool:
-        """True si le cover passe d'un état en mouvement à un état à l'arrêt."""
+        """True if the cover transitions from a moving state to a stationary state."""
         moving = {"opening", "closing", "moving"}
         stationary = {"open", "closed", "idle", "stopped"}
         if old_state is None or new_state is None:
@@ -349,7 +349,7 @@ class SunnyAutoControlSwitch(CoordinatorEntity, SwitchEntity, RestoreEntity):
         return str(old_state.state) in moving and str(new_state.state) in stationary
 
     def _disable_auto(self) -> None:
-        """Désactive le pilotage auto après une intervention manuelle."""
+        """Disable auto control after a manual intervention."""
         self._attr_is_on = False
         self._command_target = None
         self._command_expires_at = 0

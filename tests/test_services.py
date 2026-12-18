@@ -1,4 +1,4 @@
-"""Tests unitaires pour les services Sunny."""
+"""Unit tests for the Sunny services."""
 
 import sys
 from pathlib import Path
@@ -10,7 +10,7 @@ SRC = Path(__file__).resolve().parent.parent / "custom_components" / "sunny"
 sys.path.insert(0, str(SRC.parent))
 
 # ---------------------------------------------------------------------------
-# Mocks des modules Home Assistant
+# Mocks of the Home Assistant modules
 # ---------------------------------------------------------------------------
 
 ha_core = MagicMock()
@@ -26,8 +26,8 @@ ha_area_registry = MagicMock()
 
 
 class _MockDataUpdateCoordinator:
-    # coordinator.py déclare DataUpdateCoordinator[dict[str, Any]] :
-    # le mock doit supporter la souscription (comme dans les autres tests).
+    # coordinator.py declares DataUpdateCoordinator[dict[str, Any]]:
+    # the mock must support subscription (as in the other tests).
     __class_getitem__ = classmethod(lambda cls, item: cls)
 
 
@@ -358,14 +358,14 @@ class TestHandleSetAutoControl:
 
 
 # ---------------------------------------------------------------------------
-# Tests filtrage des entity_id fournis explicitement
+# Tests for filtering explicitly provided entity_ids
 # ---------------------------------------------------------------------------
 
 
 class TestFilterProvidedEntityIds:
-    """Régression : les entity_id fournis doivent être filtrés sur les
-    switches Sunny du registre, avec un warning pour les ignorés (sinon
-    les cibles obsolètes disparaissent en silence)."""
+    """Regression: provided entity_ids must be filtered against the Sunny
+    switches in the registry, with a warning for ignored ones (otherwise
+    stale targets silently disappear)."""
 
     def _registry(self, *entries):
         reg = _mock_ent_reg(*entries)
@@ -396,8 +396,8 @@ class TestFilterProvidedEntityIds:
 
     @pytest.mark.asyncio
     async def test_no_valid_target_no_fallback_to_all(self):
-        """Des cibles explicites toutes invalides ne doivent PAS retomber
-        sur « tous les switches » : avertissement et no-op."""
+        """Explicit targets that are all invalid must NOT fall back to
+        "all switches": warning and no-op."""
         hass = _make_hass()
         ha_entity_registry.async_get = MagicMock(
             return_value=self._registry(
@@ -435,7 +435,7 @@ class TestFilterProvidedEntityIds:
 
 
 class _DeadEntry:
-    """Entry listée comme chargée mais sans runtime_data (déchargement)."""
+    """Entry listed as loaded but without runtime_data (unload)."""
 
     entry_id = "dead"
 
@@ -499,7 +499,7 @@ class TestRegisterServices:
 
     @pytest.mark.asyncio
     async def test_refresh_handler_called_with_call_only(self):
-        """Régression : HA appelle le handler avec ServiceCall seul, pas (hass, call)."""
+        """Regression: HA calls the handler with the ServiceCall alone, not (hass, call)."""
         hass = _make_hass()
         hass.services.has_service.return_value = False
         co = MagicMock()

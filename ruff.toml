@@ -1,9 +1,9 @@
 target-version = "py313"
 line-length = 100
 
-# Docs de planification historiques et artefacts d'outils (.omp) : exclus de
-# ruff (aligné avec la gitignore globale du propriétaire, qui exclut déjà
-# docs/superpowers localement).
+# Historical planning docs and tool artifacts (.omp): excluded from
+# ruff (aligned with the owner's global gitignore, which already excludes
+# docs/superpowers locally).
 extend-exclude = [".omp", "docs/superpowers"]
 
 lint.select = [

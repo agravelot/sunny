@@ -1,92 +1,92 @@
-# Formule pour les rayons lumineux à travers une fenêtre
+# Formula for light rays through a window
 
-Voici une décomposition complète du problème, avec les rebords de mur (embrasure) et une éventuelle obstruction extérieure.
+Here is a complete decomposition of the problem, with the wall reveals (embrasure) and a possible external obstruction.
 
-## Données d'entrée
+## Input data
 
-**Position du soleil** (calculée à partir de la latitude, date, heure) :
-- **h** = hauteur solaire (angle au-dessus de l'horizon)
-- **As** = azimut solaire (mesuré depuis le nord)
+**Sun position** (computed from latitude, date, time):
+- **h** = solar elevation (angle above the horizon)
+- **As** = solar azimuth (measured from north)
 
-**Orientation du mur :**
-- **An** = azimut de la normale à la façade (perpendiculaire au mur, vers l'extérieur)
+**Wall orientation:**
+- **An** = azimuth of the facade normal (perpendicular to the wall, pointing outward)
 
-**Fenêtre et mur :**
-- W, H = largeur et hauteur de la fenêtre
-- e = épaisseur du mur au droit de la fenêtre (profondeur de l'embrasure)
+**Window and wall:**
+- W, H = width and height of the window
+- e = wall thickness at the window (reveal depth)
 
-**Obstruction extérieure (optionnelle) :**
-- D = distance horizontale fenêtre → obstruction
-- Hm = hauteur du sommet de l'obstruction (par rapport au point de référence choisi sur la fenêtre)
+**External obstruction (optional):**
+- D = horizontal distance window → obstruction
+- Hm = height of the top of the obstruction (relative to the reference point chosen on the window)
 
-## 1. Azimut relatif à la façade
+## 1. Azimuth relative to the facade
 
 **γ = As − An**
 
-Si |γ| > 90°, le soleil est derrière le mur : aucun rayon direct.
+If |γ| > 90°, the sun is behind the wall: no direct ray.
 
-## 2. Angle d'incidence sur le vitrage
+## 2. Incidence angle on the glazing
 
 **cos θ = cos h · cos γ**
 
-θ sert à calculer l'énergie reçue (flux ∝ cos θ, loi de Lambert).
+θ is used to compute the received energy (flux ∝ cos θ, Lambert's law).
 
-## 3. Angle de profil (la clé de tout le reste)
+## 3. Profile angle (the key to everything else)
 
 **tan hp = tan h / cos γ**
 
-C'est l'angle apparent du soleil "vu de côté", dans le plan vertical perpendiculaire à la façade. Toutes les ombres portées (linteau, mur écran, auvent) se calculent avec cet angle.
+This is the apparent angle of the sun "seen from the side", in the vertical plane perpendicular to the facade. All cast shadows (lintel, screen wall, awning) are computed with this angle.
 
-## 4. Effet des rebords du mur (embrasure)
+## 4. Effect of the wall reveals (embrasure)
 
-**Jambages latéraux** (masque dû à γ) — ombre horizontale portée :
+**Lateral reveals** (mask due to γ) — horizontal cast shadow:
 ```
 d_lat = e · tan γ
-W_utile = W − d_lat   (borné entre 0 et W)
+W_utile = W − d_lat   (bounded between 0 and W)
 ```
 
-**Linteau / allège** (masque dû à hp) — ombre verticale portée :
+**Lintel / sill** (mask due to hp) — vertical cast shadow:
 ```
 d_vert = e · tan hp
-H_utile = H − d_vert   (borné entre 0 et H)
+H_utile = H − d_vert   (bounded between 0 and H)
 ```
 
-Surface effectivement éclairée : **S_utile ≈ W_utile × H_utile**
+Effectively lit area: **S_utile ≈ W_utile × H_utile**
 
-## 5. Mur écran extérieur (distance D, hauteur Hm)
+## 5. External screen wall (distance D, height Hm)
 
-Condition d'occultation : le mur bloque le soleil si
+Occlusion condition: the wall blocks the sun if
 
 **hp_limite = arctan(Hm / D)**
 
-- hp < hp_limite → point à l'ombre du mur
-- hp ≥ hp_limite → le soleil passe au-dessus
+- hp < hp_limite → point in the wall's shadow
+- hp ≥ hp_limite → the sun passes above it
 
-Pour savoir *quelle partie* de la fenêtre est éclairée (du bas vers le haut), on calcule la hauteur d'ombre projetée sur le plan de la fenêtre :
+To know *which part* of the window is lit (from bottom to top), we compute the shadow height projected onto the window plane:
 
 **y_ombre = Hm − D · tan hp**
 
-Tout point de la fenêtre avec y < y_ombre est à l'ombre ; au-dessus, il reçoit le soleil (sous réserve des masques du §4).
+Any point of the window with y < y_ombre is in shadow; above it, it receives the sun (subject to the masks of §4).
 
-## 6. Synthèse : un point (x, y) de la fenêtre reçoit un rayon direct si
+## 6. Synthesis: a point (x, y) of the window receives a direct ray if
 
 1. |γ| < 90°
-2. x ∈ W_utile et y ∈ H_utile (pas masqué par les rebords)
-3. y > y_ombre (pas masqué par le mur écran)
+2. x ∈ W_utile and y ∈ H_utile (not masked by the reveals)
+3. y > y_ombre (not masked by the screen wall)
 
-Et l'énergie reçue est alors **E ∝ cos h · cos γ**, sinon E = 0.
+And the received energy is then **E ∝ cos h · cos γ**, otherwise E = 0.
 
-## 7. Influence des nuages (optionnelle)
+## 7. Cloud influence (optional)
 
-`lit_pct` (§6) est purement géométrique : il ignore la météo. Un facteur `cloud_factor` (0-100) permet de corriger l'ensoleillement direct selon la fraction de ciel couvert **c** (0-1, issue de l'attribut `cloud_coverage` de l'entité météo, sinon de la condition : `sunny` → 0, `partlycloudy` → 0.5, `cloudy`/`rainy`/`snowy`… → 1) :
+`lit_pct` (§6) is purely geometric: it ignores the weather. A `cloud_factor` (0-100) makes it possible to correct the direct sunlight according to the covered-sky fraction **c** (0-1, from the `cloud_coverage` attribute of the weather entity, otherwise from the condition: `sunny` → 0, `partlycloudy` → 0.5, `cloudy`/`rainy`/`snowy`… → 1):
 
 **lit_pct_effectif = lit_pct × (1 − c · cloud_factor / 100)**
 
-- `cloud_factor = 0` → nuages ignorés (défaut) ;
-- `cloud_factor = 100` → aucun soleil direct sous un ciel entièrement couvert.
+- `cloud_factor = 0` → clouds ignored (default);
+- `cloud_factor = 100` → no direct sunlight under a fully overcast sky.
 
-La correction est appliquée une fois dans le coordinateur, avant toutes les stratégies.
+The correction is applied once in the coordinator, before all strategies.
 
 ---
 
-Il te manque encore les formules pour obtenir h et As à partir de la latitude/date/heure (déclinaison solaire, angle horaire) — tu veux que je les ajoute ? Je peux aussi te construire un petit simulateur interactif (tu entres orientation, dimensions, épaisseur de mur, distance/hauteur du mur écran, date/heure, et ça calcule/dessine directement quelle surface de la fenêtre est éclairée).
+You are still missing the formulas to obtain h and As from the latitude/date/time (solar declination, hour angle) — do you want me to add them? I can also build you a small interactive simulator (you enter orientation, dimensions, wall thickness, distance/height of the screen wall, date/time, and it directly computes/draws which part of the window is lit).

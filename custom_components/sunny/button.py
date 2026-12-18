@@ -1,4 +1,4 @@
-"""Plateforme button pour réinitialiser les bornes de position."""
+"""Button platform to reset the position bounds."""
 
 from homeassistant.components.button import ButtonEntity
 from homeassistant.config_entries import ConfigEntry
@@ -49,7 +49,7 @@ async def async_setup_entry(
 
 
 class SunnyResetBoundsButton(CoordinatorEntity, ButtonEntity):
-    """Bouton pour réinitialiser les bornes min/max à 0/100."""
+    """Button to reset the min/max bounds to 0/100."""
 
     _attr_has_entity_name = True
     _attr_icon = "mdi:restore"
@@ -66,8 +66,8 @@ class SunnyResetBoundsButton(CoordinatorEntity, ButtonEntity):
         self._window_name = window_name
         self._window_idx = window_idx
         self._window_id = window_id
-        # cover_entity capturé à la construction (index encore valide) pour
-        # retrouver la fenêtre si l'index positionnel devient obsolète.
+        # cover_entity captured at construction (index still valid) to find
+        # the window back if the positional index becomes stale.
         self._cover_entity = ""
         _windows = coordinator.entry.options.get("windows", [])
         if 0 <= window_idx < len(_windows):
@@ -79,7 +79,7 @@ class SunnyResetBoundsButton(CoordinatorEntity, ButtonEntity):
         self._attr_name = f"{window_name} Réinitialiser bornes"
 
     def _resolve_window_index(self, windows: list[dict]) -> int | None:
-        """Index courant de la fenêtre : cover_entity → id → index positionnel."""
+        """Current window index: cover_entity → id → positional index."""
         if self._cover_entity:
             for i, w in enumerate(windows):
                 if w.get("cover_entity") == self._cover_entity:

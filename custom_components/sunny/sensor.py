@@ -1,4 +1,4 @@
-"""Plateforme capteur pour l'intégration Sunny."""
+"""Sensor platform for the Sunny integration."""
 
 from homeassistant.components.sensor import (
     SensorEntity,
@@ -22,7 +22,7 @@ def _create_window_entities(
     window_id: str,
     device_info: DeviceInfo,
 ) -> list["SunnyBaseSensor"]:
-    """Crée les 4 entités capteur pour une fenêtre."""
+    """Create the 4 sensor entities for a window."""
     return [
         SunnySunSensor(coordinator, window_name, window_id, device_info),
         SunnyPositionSensor(coordinator, window_name, window_id, device_info),
@@ -54,9 +54,9 @@ async def async_setup_entry(
         else:
             device_info = fallback_device_info(entry, name)
 
-        # Même clé que le coordinateur (_window_key) : 'id' vide ou absent
-        # doit retomber sur cover_entity puis sur l'index, sinon les données
-        # du coordinateur ne sont jamais retrouvées par l'entité.
+        # Same key as the coordinator (_window_key): empty or missing 'id'
+        # must fall back to cover_entity then to the index, otherwise the
+        # entity never finds the coordinator's data back.
         window_id = _window_key(win, idx)
         entities.extend(_create_window_entities(coordinator, name, window_id, device_info))
 
@@ -66,7 +66,7 @@ async def async_setup_entry(
 
 
 class SunnyBaseSensor(CoordinatorEntity, SensorEntity):
-    """Classe de base commune à tous les capteurs Sunny."""
+    """Base class shared by all Sunny sensors."""
 
     _attr_has_entity_name = True
 
@@ -92,7 +92,7 @@ class SunnyBaseSensor(CoordinatorEntity, SensorEntity):
 
 
 class SunnySunSensor(SunnyBaseSensor):
-    """Capteur d'ensoleillement direct (% de la fenêtre éclairée)."""
+    """Direct sunlight sensor (% of the window that is lit)."""
 
     _attr_native_unit_of_measurement = PERCENTAGE
     _attr_state_class = SensorStateClass.MEASUREMENT
@@ -133,7 +133,7 @@ class SunnySunSensor(SunnyBaseSensor):
 
 
 class SunnyPositionSensor(SunnyBaseSensor):
-    """Capteur de position désirée du store (%)."""
+    """Blind desired position sensor (%)."""
 
     _attr_native_unit_of_measurement = PERCENTAGE
     _attr_state_class = SensorStateClass.MEASUREMENT
@@ -165,7 +165,7 @@ class SunnyPositionSensor(SunnyBaseSensor):
 
 
 class SunnyStrategySensor(SunnyBaseSensor):
-    """Capteur de stratégie active."""
+    """Active strategy sensor."""
 
     _attr_icon = "mdi:cog-outline"
 
@@ -192,7 +192,7 @@ class SunnyStrategySensor(SunnyBaseSensor):
 
 
 class SunnyCloudSensor(SunnyBaseSensor):
-    """Capteur de couverture nuageuse (%)."""
+    """Cloud coverage sensor (%)."""
 
     _attr_native_unit_of_measurement = PERCENTAGE
     _attr_state_class = SensorStateClass.MEASUREMENT

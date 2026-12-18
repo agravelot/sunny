@@ -1,4 +1,4 @@
-"""Services pour l'intégration Sunny."""
+"""Services for the Sunny integration."""
 
 import asyncio
 import logging
@@ -24,8 +24,8 @@ SCHEMA = vol.Schema(
     {
         vol.Required("enabled"): cv.boolean,
         vol.Optional("entity_id"): cv.entity_ids,
-        # ensure_list est un validateur de valeur : sans vol.All, il est
-        # appliqué au schéma cv.string lui-même et ne fait rien.
+        # ensure_list is a value validator: without vol.All, it is
+        # applied to the cv.string schema itself and does nothing.
         vol.Optional("area_id"): vol.All(cv.ensure_list, [cv.string]),
     }
 )
@@ -47,10 +47,10 @@ def _find_all_auto_control_switches(hass: HomeAssistant) -> set[str]:
 
 
 def _filter_sunny_switches(hass: HomeAssistant, entity_ids: set[str]) -> set[str]:
-    """Filtre les entity_id fournis : ne garde que les switches Sunny.
+    """Filter the provided entity_id: keep only Sunny switches.
 
-    Les cibles inconnues ou étrangères sont ignorées avec un warning au
-    lieu de disparaître en silence dans `switch.turn_on`.
+    Unknown or foreign targets are ignored with a warning instead of
+    silently disappearing in `switch.turn_on`.
     """
     ent_reg = er.async_get(hass)
     resolved: set[str] = set()
@@ -126,13 +126,12 @@ async def _handle_set_auto_control(hass: HomeAssistant, call: ServiceCall) -> No
 
 
 def _loaded_coordinators(hass: HomeAssistant) -> list[SunnyCoordinator]:
-    """Coordinateurs des entries Sunny chargées (runtime_data)."""
+    """Coordinators of the loaded Sunny entries (runtime_data)."""
     coordinators: list[SunnyCoordinator] = []
-    # Seules les entries chargées portent runtime_data : l'attribut n'existe
-    # qu'après un setup réussi et HA le supprime au déchargement. Un
-    # async_entries() listerait aussi les entries désactivées/ignorées/en
-    # échec de setup, dont la simple lecture de runtime_data lèverait
-    # AttributeError.
+    # Only loaded entries carry runtime_data: the attribute exists only after
+    # a successful setup and HA removes it on unload. An async_entries() would
+    # also list disabled/ignored entries and entries whose setup failed,
+    # whose mere read of runtime_data would raise AttributeError.
     for entry in hass.config_entries.async_loaded_entries(DOMAIN):
         coordinator = getattr(entry, "runtime_data", None)
         if coordinator is not None:
@@ -146,14 +145,14 @@ async def _handle_refresh(call: ServiceCall) -> None:
     if not coordinators:
         _LOGGER.warning("Aucune entry Sunny chargée, refresh ignoré")
         return
-    # async_refresh() et non async_request_refresh() : le debouncer du
-    # coordinateur (10 s) retarderait le recalcul et rendrait le service
-    # non déterministe côté automation (cf. spec du 2026-09-02).
+    # async_refresh() and not async_request_refresh(): the coordinator's
+    # debouncer (10 s) would delay the recompute and make the service
+    # non-deterministic on the automation side (cf. spec of 2026-09-02).
     await asyncio.gather(*(co.async_refresh() for co in coordinators))
 
 
 async def _handle_set_cloud_factor(hass: HomeAssistant, call: ServiceCall) -> None:
-    """Règle l'influence des nuages de toutes les entries Sunny."""
+    """Set the cloud influence of all Sunny entries."""
     value = call.data["value"]
     coordinators = _loaded_coordinators(hass)
     if not coordinators:
@@ -167,8 +166,8 @@ async def _handle_set_cloud_factor(hass: HomeAssistant, call: ServiceCall) -> No
             continue
         new_data[CONF_CLOUD_FACTOR] = value
         hass.config_entries.async_update_entry(entry, data=new_data)
-        # Pas d'update listener sur l'entry (cf. AGENTS.md) : la valeur est
-        # relue puis le coordinateur rafraîchi, jamais de rechargement.
+    # No update listener on the entry (cf. AGENTS.md): the value is
+    # re-read then the coordinator refreshed, never a reload.
 
     _LOGGER.info("set_cloud_factor value=%s sur %d entry(s)", value, len(coordinators))
     await asyncio.gather(*(co.async_request_refresh() for co in coordinators))

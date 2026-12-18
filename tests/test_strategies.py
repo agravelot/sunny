@@ -1,4 +1,4 @@
-"""Tests unitaires pour les stratégies de pilotage."""
+"""Unit tests for the control strategies."""
 
 import sys
 from pathlib import Path
@@ -12,7 +12,7 @@ import strategies
 
 
 def _full_sun_data(**kw) -> dict:
-    """Données de base avec plein soleil (aucun obstacle)."""
+    """Base data with full sun (no obstacle)."""
     data = {
         "behind": False,
         "lit_pct": 100.0,
@@ -69,14 +69,14 @@ class TestLitAtCoverPosition:
 
     def test_lift_phase(self):
         data = _full_sun_data(tilt_threshold=10, slat_transmission=50)
-        # cover_pos=60 > tilt_threshold=10 => phase levée
+        # cover_pos=60 > tilt_threshold=10 => lift phase
         # effective_pos = (60-10)/(100-10)*100 = 55.56
         # y_cover = 1.5 * (1 - 0.5556) = 0.667
         lit = strategies._lit_at_cover_position(data, 60)
         assert 50 < lit < 100
 
     def test_no_tilt_phase(self):
-        """tilt_threshold <= 0 => skip phase tilt."""
+        """tilt_threshold <= 0 => skip tilt phase."""
         data = _full_sun_data(tilt_threshold=0, slat_transmission=50)
         lit = strategies._lit_at_cover_position(data, 50)
         # y_cover = 1.5 * 0.5 = 0.75
@@ -88,7 +88,7 @@ class TestLitAtCoverPosition:
         assert lit == pytest.approx(64.0, abs=0.5)
 
     def test_obstacle_partial_shadow(self):
-        """Obstacle frontal crée une ombre partielle, store ouvert."""
+        """Frontal obstacle creates a partial shadow, blind open."""
         data = _full_sun_data(
             solar_altitude=30,
             gamma=0.0,
@@ -107,9 +107,9 @@ class TestLitAtCoverPosition:
         assert lit < 100
 
     def test_reveal_one_side_only(self):
-        """L'ombre latérale ne doit pas être symétrique des deux côtés."""
-        # W=1.5, d_lat=0.8 → 2*d_lat=1.6 > W → symétrique = 0%
-        # Juste un côté : 1.5-0.8 = 0.7m → 46.7%
+        """The lateral shadow must not be symmetric on both sides."""
+        # W=1.5, d_lat=0.8 → 2*d_lat=1.6 > W → symmetric = 0%
+        # Just one side: 1.5-0.8 = 0.7m → 46.7%
         data = _full_sun_data(
             solar_altitude=45,
             gamma=-60,
@@ -119,7 +119,7 @@ class TestLitAtCoverPosition:
             window_height=1.5,
         )
         lit = strategies._lit_at_cover_position(data, 100)
-        assert lit > 30  # devrait être ~46.7%
+        assert lit > 30  # should be ~46.7%
 
     def test_zero_area(self):
         data = _full_sun_data(window_width=0, window_height=0)
@@ -148,7 +148,7 @@ class TestSearchCoverPosition:
         assert strategies.search_cover_position(_no_sun_data(), 30.0) == 100
 
     def test_even_closed_is_enough(self):
-        """Même fermé, assez de lumière (cas rare)."""
+        """Even closed, enough light (rare case)."""
         data = _full_sun_data(lit_pct=5.0)
         # closed lit = 0 (with tilt), so closed won't be enough
         # We need data where closed position still gives enough light
@@ -166,7 +166,7 @@ class TestSearchCoverPosition:
         # lit_bottom = 1.5 - 0 = 1.5
         # lit_h = 0 => 0%
         # So this won't return 0 either.
-        # We need a scenario where d_vert=0, sans obstacle, etc.
+        # We need a scenario where d_vert=0, without obstacle, etc.
         data = _full_sun_data(
             lit_pct=10,
             d_lat=0,
@@ -178,7 +178,7 @@ class TestSearchCoverPosition:
         # lit_bottom = 1.5 - 0 = 1.5
         # lit_h = 0 => 0%
         # Hmm, even at tilt_threshold=0, closed = 0 lit.
-        # Actually that's correct: store fully closed blocks everything.
+        # Actually that's correct: a fully closed blind blocks everything.
         # So test_closed_never_enough instead:
         pos = strategies.search_cover_position(data, 10.0)
         assert pos > 0
@@ -190,13 +190,13 @@ class TestSearchCoverPosition:
         assert 0 <= pos <= 100
 
     def test_target_illumination(self):
-        """Cible atteignable -> position entre 0 et 100."""
+        """Reachable target -> position between 0 and 100."""
         data = _full_sun_data()
         pos = strategies.search_cover_position(data, 50.0)
         assert 0 <= pos <= 100
 
     def test_shadow_mask_built_once(self, monkeypatch):
-        """Le masque d'ombre (coûteux) n'est construit qu'une fois par recherche."""
+        """The (costly) shadow mask is built only once per search."""
         calls = []
         orig = strategies._build_shadow_mask
 
@@ -234,7 +234,7 @@ class TestSearchCoverPositionMax:
         assert 0 <= pos <= 100
 
     def test_cap_respected(self):
-        """La position retournée ne dépasse pas le plafond."""
+        """The returned position does not exceed the cap."""
         data = _full_sun_data()
         for cap in (10.0, 30.0, 50.0, 80.0):
             pos = strategies.search_cover_position_max(data, cap)
@@ -249,7 +249,7 @@ class TestSearchCoverPositionMax:
 
 
 # -----------------------------------------------------------------------
-# Bloc à tester
+# Block under test
 # -----------------------------------------------------------------------
 
 
@@ -291,13 +291,13 @@ class TestBlockAllStrategy:
             ],
         )
         pos = s.compute_position(data)
-        assert 0 <= pos <= 100  # position intermédiaire
+        assert 0 <= pos <= 100  # intermediate position
 
     def test_side_sun_partial_close(self):
-        """Soleil de côté : l'ombre symétrique vide le masque → pos=100 au lieu de fermer."""
+        """Side sun: the symmetric shadow empties the mask → pos=100 instead of closing."""
         s = strategies.BlockAllStrategy()
-        # W=1.5, d_lat=0.8 → 2*d_lat=1.6 > W=1.5 → masque vide (bug symétrique)
-        # Correctif : ombre d'un seul côté → masque non vide → pos < 100
+        # W=1.5, d_lat=0.8 → 2*d_lat=1.6 > W=1.5 → empty mask (symmetric bug)
+        # Fix: one-sided shadow → non-empty mask → pos < 100
         data = _full_sun_data(
             lit_pct=50,
             solar_altitude=45,
@@ -379,7 +379,7 @@ class TestTemperatureGuardStrategy:
         s = strategies.TemperatureGuardStrategy()
         data = _full_sun_data(temperature=30, lit_pct=40)
         pos = s.compute_position(data)
-        assert pos == 0  # sans obstacle => block_all = 0
+        assert pos == 0  # without obstacle => block_all = 0
 
     def test_cold_and_sunny(self):
         s = strategies.TemperatureGuardStrategy()
@@ -446,7 +446,7 @@ class TestPrivacyNightStrategy:
     def test_twilight(self):
         s = strategies.PrivacyNightStrategy()
         data = _full_sun_data(solar_altitude=0)
-        assert s.compute_position(data) == 100  # h >= 0 => jour
+        assert s.compute_position(data) == 100  # h >= 0 => day
 
 
 class TestTargetIlluminationStrategy:
@@ -464,10 +464,10 @@ class TestTargetIlluminationStrategy:
         assert 0 <= pos <= 100
 
     def test_unreachable_target_opens_fully(self):
-        """Cible inatteignable → store grand ouvert (max de lumière dispo).
+        """Unreachable target → blind fully open (max available light).
 
-        Fenêtre très ombrée latéralement (d_lat = W) : même ouvert, aucun
-        point n'est éclairé. Se fermer donnerait moins de lumière encore."""
+        Window heavily shaded laterally (d_lat = W): even open, no point is
+        lit. Closing would give even less light."""
         s = strategies.TargetIlluminationStrategy()
         data = _full_sun_data(
             target_illumination=50.0,
@@ -652,7 +652,7 @@ class TestLuxTargetStrategy:
             "lux_low": 500,
             "lux_step": 10,
         }
-        assert s.compute_position(data) == 50  # dans la zone morte [500, 1000]
+        assert s.compute_position(data) == 50  # in the dead band [500, 1000]
 
     def test_at_exact_high_boundary(self):
         s = strategies.LuxTargetStrategy()
@@ -663,7 +663,7 @@ class TestLuxTargetStrategy:
             "lux_low": 3000,
             "lux_step": 10,
         }
-        assert s.compute_position(data) == 50  # lux == high → dans la zone morte
+        assert s.compute_position(data) == 50  # lux == high → in the dead band
 
     def test_at_exact_low_boundary(self):
         s = strategies.LuxTargetStrategy()
@@ -674,21 +674,21 @@ class TestLuxTargetStrategy:
             "lux_low": 3000,
             "lux_step": 10,
         }
-        assert s.compute_position(data) == 50  # lux == low → dans la zone morte
+        assert s.compute_position(data) == 50  # lux == low → in the dead band
 
     def test_defaults_applied(self):
         s = strategies.LuxTargetStrategy()
         pos = s.compute_position({"lux_value": 6000, "current_position": 50})
-        assert pos == 40  # défauts: high=5000, low=3000, step=10
+        assert pos == 40  # defaults: high=5000, low=3000, step=10
 
     def test_no_current_position_defaults_to_100(self):
         s = strategies.LuxTargetStrategy()
         data = {"lux_value": 2000, "lux_high": 5000, "lux_low": 3000, "lux_step": 10}
-        assert s.compute_position(data) == 100  # current_position défaut 100 → déjà au max
+        assert s.compute_position(data) == 100  # current_position default 100 → already at max
 
 
 # -----------------------------------------------------------------------
-# Registre
+# Registry
 # -----------------------------------------------------------------------
 
 
@@ -727,14 +727,14 @@ class TestRegistry:
 
 
 class TestReliefAngleBehind:
-    """Vérifie que les stratégies réagissent correctement à behind=True via relief_angle."""
+    """Check that the strategies react correctly to behind=True via relief_angle."""
 
     def _behind_from_relief(self, **kw) -> dict:
         data = _full_sun_data(**kw)
         data["behind"] = True
         data["lit_pct"] = 0.0
         data["relief_angle"] = 3.0
-        data["solar_altitude"] = 2.0  # en dessous de relief_angle=3
+        data["solar_altitude"] = 2.0  # below relief_angle=3
         return data
 
     def test_block_all_opens_when_behind(self):
@@ -752,11 +752,11 @@ class TestReliefAngleBehind:
     def test_temperature_guard_opens_when_behind(self):
         s = strategies.TemperatureGuardStrategy()
         pos = s.compute_position(self._behind_from_relief(temperature=30))
-        assert pos == 100  # behind=True → ouvert quelle que soit la température
+        assert pos == 100  # behind=True → open regardless of temperature
 
     def test_privacy_night_stays_open_in_day(self):
         s = strategies.PrivacyNightStrategy()
-        # h=2 > 0 → jour, même si behind
+        # h=2 > 0 → day, even if behind
         assert s.compute_position(self._behind_from_relief()) == 100
 
     def test_always_closed_ignores_behind(self):
@@ -774,7 +774,7 @@ class TestReliefAngleBehind:
 
 
 class TestLuxTargetGlareStrategy:
-    """Tests pour la stratégie lux_target_glare (anti-éblouissement)."""
+    """Tests for the lux_target_glare strategy (anti-glare)."""
 
     def _data(self, **kw) -> dict:
         data = {
@@ -829,7 +829,7 @@ class TestLuxTargetGlareStrategy:
         assert s.compute_position(self._data(lux_value=6000, current_position=5)) == 0
 
     def test_flags_default_true(self):
-        """Sans flags (usage autonome), se comporte comme lux_target."""
+        """Without flags (standalone use), behaves like lux_target."""
         s = strategies.STRATEGIES["lux_target_glare"]
         data = self._data(lux_value=1000)
         del data["can_open"]
@@ -843,9 +843,9 @@ class TestLuxTargetGlareStrategy:
 
 
 class TestComputeGlareFlags:
-    """Tests pour le calcul des flags can_open / can_close.
+    """Tests for computing the can_open / can_close flags.
 
-    Tier 0 = pas de soleil direct, tier 1 = soleil direct.
+    Tier 0 = no direct sunlight, tier 1 = direct sunlight.
     """
 
     def test_singleton_group_open_and_close(self):
@@ -863,7 +863,7 @@ class TestComputeGlareFlags:
         flags = strategies.compute_glare_flags(
             [["A", "B"]], {"A": 0, "B": 1}, {"A": False, "B": True}, {"A": True, "B": True}
         )
-        # Une fenêtre tier 0 ouvre toujours ; son mouvement est borné par le clamp.
+        # A tier 0 window always opens; its movement is bounded by the clamp.
         assert flags["A"]["can_open"] is True
         assert flags["B"]["can_open"] is True
 
@@ -871,12 +871,12 @@ class TestComputeGlareFlags:
         flags = strategies.compute_glare_flags(
             [["A", "B"]], {"A": 0, "B": 1}, {"A": True, "B": True}, {"A": True, "B": False}
         )
-        # Une fenêtre tier 1 ferme toujours ; son mouvement est borné par le clamp.
+        # A tier 1 window always closes; its movement is bounded by the clamp.
         assert flags["B"]["can_close"] is True
         assert flags["A"]["can_close"] is True
 
     def test_two_tier0_windows_open_together(self):
-        """Expositions similaires : mêmes flags, ouverture simultanée."""
+        """Similar exposures: same flags, simultaneous opening."""
         flags = strategies.compute_glare_flags(
             [["A", "B"]], {"A": 0, "B": 0}, {"A": True, "B": True}, {"A": True, "B": True}
         )
@@ -891,7 +891,7 @@ class TestComputeGlareFlags:
         assert flags["B"] == {"can_open": True, "can_close": True}
 
     def test_group_only_tier1_all_can_open(self):
-        """Groupe sans tier 0 : saturation vacue (all([])) → tous peuvent ouvrir."""
+        """Group without tier 0: vacuous saturation (all([])) → all can open."""
         flags = strategies.compute_glare_flags(
             [["A", "B"]], {"A": 1, "B": 1}, {"A": True, "B": True}, {"A": True, "B": True}
         )
@@ -901,7 +901,7 @@ class TestComputeGlareFlags:
 
 
 # -----------------------------------------------------------------------
-# Atténuation nuageuse
+# Cloud factor attenuation
 # -----------------------------------------------------------------------
 
 

@@ -1,23 +1,23 @@
-# Seuil de tolérance de position — Plan d'implémentation
+# Position tolerance threshold — Implementation Plan
 
 > **For agentic workers:** REQUIRED SUB-SKILL: Use superpowers:subagent-driven-development (recommended) or superpowers:executing-plans to implement this plan task-by-task. Steps use checkbox (`- [ ]`) syntax for tracking.
 
-**Goal:** Ajouter un seuil global configurable (3% par défaut) pour éviter d'envoyer des commandes `set_cover_position` quand la position désirée diffère de moins de X% de la position réelle du cover, sauf pour 0 et 100 qui sont toujours appliqués.
+**Goal:** Add a configurable global threshold (3% by default) to avoid sending `set_cover_position` commands when the desired position differs by less than X% from the actual position of the cover, except for 0 and 100 which are always applied.
 
-**Architecture:** Le seuil est stocké dans `entry.options["position_threshold"]`, lu par `SunnyAutoControlSwitch._should_apply()` qui compare la position désirée avec l'état réel du cover via `hass.states.get()`. La config est exposée dans l'OptionsFlow comme une nouvelle étape (même pattern que `refresh_interval`).
+**Architecture:** The threshold is stored in `entry.options["position_threshold"]`, read by `SunnyAutoControlSwitch._should_apply()` which compares the desired position with the actual state of the cover via `hass.states.get()`. The config is exposed in the OptionsFlow as a new step (same pattern as `refresh_interval`).
 
 **Tech Stack:** Python, Home Assistant (states.get, NumberSelector, OptionsFlow), pytest
 
 ## Global Constraints
 
-- Tout code et UI en français
-- Tests sans import HA (mock `hass.states.get`)
-- Le simulateur HTML n'est pas concerné
-- Ne pas casser les 88 tests existants
+- All code and UI in French
+- Tests without HA imports (mock `hass.states.get`)
+- The HTML simulator is not affected
+- Do not break the 88 existing tests
 
 ---
 
-### Task 1: Ajouter les constantes
+### Task 1: Add the constants
 
 **Files:**
 - Modify: `custom_components/sunny/const.py`
@@ -25,7 +25,7 @@
 **Interfaces:**
 - Produces: `CONF_POSITION_THRESHOLD = "position_threshold"`, `DEFAULT_POSITION_THRESHOLD = 3`
 
-- [ ] **Step 1: Ajouter les deux constantes dans const.py**
+- [ ] **Step 1: Add the two constants in const.py**
 
 After `CONF_REFRESH_INTERVAL = "refresh_interval"` (line 20), insert:
 
@@ -48,7 +48,7 @@ git commit -m "add position threshold constants"
 
 ---
 
-### Task 2: Écrire les tests pour `_should_apply`
+### Task 2: Write the tests for `_should_apply`
 
 **Files:**
 - Modify: `tests/test_switch.py`
@@ -57,7 +57,7 @@ git commit -m "add position threshold constants"
 - Consumes: `DEFAULT_POSITION_THRESHOLD` from `const.py`
 - Produces: Test class `TestShouldApply` with 11 test methods
 
-- [ ] **Step 1: Ajouter l'import de DEFAULT_POSITION_THRESHOLD**
+- [ ] **Step 1: Add the DEFAULT_POSITION_THRESHOLD import**
 
 In `tests/test_switch.py`, change the import line (near line 138):
 
@@ -66,25 +66,25 @@ from sunny import switch as switch_module
 from sunny.const import DEFAULT_POSITION_THRESHOLD
 ```
 
-- [ ] **Step 2: Ajouter un helper pour mocker `hass.states.get`**
+- [ ] **Step 2: Add a helper to mock `hass.states.get`**
 
 After the `switch_instance` fixture (line 185), add:
 
 ```python
 def _mock_state(state_value):
-    """Crée un mock State avec .state = state_value."""
+    """Create a mock State with .state = state_value."""
     state = MagicMock()
     state.state = state_value
     return state
 ```
 
-- [ ] **Step 3: Ajouter les 11 tests de `_should_apply`**
+- [ ] **Step 3: Add the 11 tests for `_should_apply`**
 
 After line 305, add before the end of file:
 
 ```python
 class TestShouldApply:
-    """Tests unitaires pour la méthode _should_apply."""
+    """Unit tests for the _should_apply method."""
 
     def _make_switch(self, mock_hass):
         coord = MagicMock()
@@ -154,7 +154,7 @@ class TestShouldApply:
         assert s._should_apply(51, 0, "cover.x") is True
 ```
 
-- [ ] **Step 4: Vérifier que les nouveaux tests échouent**
+- [ ] **Step 4: Verify that the new tests fail**
 
 ```bash
 python3 -m pytest tests/test_switch.py::TestShouldApply -v
@@ -170,7 +170,7 @@ git commit -m "add failing tests for _should_apply"
 
 ---
 
-### Task 3: Implémenter `_should_apply` et l'intégrer
+### Task 3: Implement `_should_apply` and integrate it
 
 **Files:**
 - Modify: `custom_components/sunny/switch.py`
@@ -180,7 +180,7 @@ git commit -m "add failing tests for _should_apply"
 - Produces: `SunnyAutoControlSwitch._should_apply(self, new, threshold, cover_entity) -> bool`
 - Modifies: `_handle_coordinator_update()`, `async_turn_on()`
 
-- [ ] **Step 1: Ajouter l'import de DEFAULT_POSITION_THRESHOLD**
+- [ ] **Step 1: Add the DEFAULT_POSITION_THRESHOLD import**
 
 In `switch.py`, change:
 ```python
@@ -191,9 +191,9 @@ To:
 from .const import DEFAULT_POSITION_THRESHOLD, DOMAIN
 ```
 
-- [ ] **Step 2: Ajouter la méthode `_should_apply`**
+- [ ] **Step 2: Add the `_should_apply` method**
 
-Dans la classe `SunnyAutoControlSwitch`, avant `async_turn_on` (line 113), ajouter:
+In the `SunnyAutoControlSwitch` class, before `async_turn_on` (line 113), add:
 
 ```python
     def _should_apply(self, new: int, threshold: int, cover_entity: str) -> bool:
@@ -211,9 +211,9 @@ Dans la classe `SunnyAutoControlSwitch`, avant `async_turn_on` (line 113), ajout
         return abs(new - current) >= threshold
 ```
 
-- [ ] **Step 3: Modifier `_handle_coordinator_update`**
+- [ ] **Step 3: Modify `_handle_coordinator_update`**
 
-Remplacer le bloc `if self._attr_is_on:` (lines 88-94) par:
+Replace the `if self._attr_is_on:` block (lines 88-94) with:
 
 ```python
         if self._attr_is_on:
@@ -229,9 +229,9 @@ Remplacer le bloc `if self._attr_is_on:` (lines 88-94) par:
                     )
 ```
 
-- [ ] **Step 4: Modifier `async_turn_on`**
+- [ ] **Step 4: Modify `async_turn_on`**
 
-Remplacer le bloc `if data:` dans `async_turn_on` (lines 116-120) par:
+Replace the `if data:` block in `async_turn_on` (lines 116-120) with:
 
 ```python
         if data:
@@ -245,14 +245,14 @@ Remplacer le bloc `if data:` dans `async_turn_on` (lines 116-120) par:
                     await self._apply_position(cover_entity, desired_position)
 ```
 
-- [ ] **Step 5: Lancer les nouveaux tests**
+- [ ] **Step 5: Run the new tests**
 
 ```bash
 python3 -m pytest tests/test_switch.py::TestShouldApply -v
 ```
 Expected: all 11 PASS
 
-- [ ] **Step 6: Lancer tous les tests pour vérifier l'absence de régression**
+- [ ] **Step 6: Run all tests to verify that there is no regression**
 
 ```bash
 python3 -m pytest tests/ -v
@@ -268,7 +268,7 @@ git commit -m "implement position threshold in switch"
 
 ---
 
-### Task 4: Ajouter la configuration UI
+### Task 4: Add the UI configuration
 
 **Files:**
 - Modify: `custom_components/sunny/strings.json`
@@ -278,9 +278,9 @@ git commit -m "implement position threshold in switch"
 - Consumes: `CONF_POSITION_THRESHOLD`, `DEFAULT_POSITION_THRESHOLD` from `const.py`
 - Produces: new action "position_threshold" in options menu, new step `async_step_position_threshold`
 
-- [ ] **Step 1: Ajouter les traductions dans `strings.json`**
+- [ ] **Step 1: Add the translations in `strings.json`**
 
-Dans le bloc `"options"` > `"step"`, après l'étape `"refresh"` (line 113), ajouter:
+In the `"options"` > `"step"` block, after the `"refresh"` step (line 113), add:
 
 ```json
       "position_threshold": {
@@ -291,15 +291,15 @@ Dans le bloc `"options"` > `"step"`, après l'étape `"refresh"` (line 113), ajo
       }
 ```
 
-Dans `"selector"` > `"action"` > `"options"`, après `"refresh": "Modifier la fréquence de rafraîchissement"`, ajouter:
+In `"selector"` > `"action"` > `"options"`, after `"refresh": "Modifier la fréquence de rafraîchissement"`, add:
 
 ```json
         "position_threshold": "Changer le seuil de position"
 ```
 
-- [ ] **Step 2: Ajouter l'import dans `config_flow.py`**
+- [ ] **Step 2: Add the import in `config_flow.py`**
 
-Dans la liste d'imports from `.const`, ajouter `CONF_POSITION_THRESHOLD` et `DEFAULT_POSITION_THRESHOLD`:
+In the import list from `.const`, add `CONF_POSITION_THRESHOLD` and `DEFAULT_POSITION_THRESHOLD`:
 
 ```python
 from .const import (
@@ -350,9 +350,9 @@ from .const import (
 )
 ```
 
-- [ ] **Step 3: Ajouter l'import de `NumberSelector` et `NumberSelectorConfig`**
+- [ ] **Step 3: Add the imports of `NumberSelector` and `NumberSelectorConfig`**
 
-Dans les imports `homeassistant.helpers.selector` (line 12-15), ajouter:
+In the `homeassistant.helpers.selector` imports (line 12-15), add:
 
 ```python
 from homeassistant.helpers.selector import (
@@ -364,26 +364,26 @@ from homeassistant.helpers.selector import (
 )
 ```
 
-- [ ] **Step 4: Ajouter l'action dans `async_step_init`**
+- [ ] **Step 4: Add the action in `async_step_init`**
 
-Dans la chaîne `if/elif` de `async_step_init`, avant `elif action == "done":` (line 284), ajouter:
+In the `if/elif` chain of `async_step_init`, before `elif action == "done":` (line 284), add:
 
 ```python
             elif action == "position_threshold":
                 return await self.async_step_position_threshold()
 ```
 
-- [ ] **Step 5: Ajouter `position_threshold` à la liste des actions du menu**
+- [ ] **Step 5: Add `position_threshold` to the list of menu actions**
 
-Dans la ligne `vol.Required("action")` du schema (line 294), ajouter `"position_threshold"`:
+In the `vol.Required("action")` line of the schema (line 294), add `"position_threshold"`:
 
 ```python
             vol.Required("action"): vol.In(["edit", "delete", "add", "weather", "refresh", "position_threshold", "done"]),
 ```
 
-- [ ] **Step 6: Ajouter la méthode `async_step_position_threshold`**
+- [ ] **Step 6: Add the `async_step_position_threshold` method**
 
-Après `async_step_refresh` (line 377), ajouter:
+After `async_step_refresh` (line 377), add:
 
 ```python
     async def async_step_position_threshold(
@@ -405,7 +405,7 @@ Après `async_step_refresh` (line 377), ajouter:
         )
 ```
 
-- [ ] **Step 7: Lancer tous les tests pour vérifier l'absence de régression**
+- [ ] **Step 7: Run all tests to verify that there is no regression**
 
 ```bash
 python3 -m pytest tests/ -v

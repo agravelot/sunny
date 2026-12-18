@@ -1,4 +1,4 @@
-"""Moteur de calcul solaire — portage du simulateur HTML vers Python."""
+"""Solar computation engine — port of the HTML simulator to Python."""
 
 import math
 
@@ -30,10 +30,10 @@ def _ray_box_intersect(
     dz: float,
     obs: dict,
 ) -> bool:
-    """Intersection rayon-boîte alignée (slab method).
+    """Axis-aligned ray-box intersection (slab method).
 
-    Retourne True si le rayon partant de (px, py, pz) dans la direction
-    (dx, dy, dz) intersecte la boîte définie par l'obstacle.
+    Return True if the ray starting at (px, py, pz) in direction
+    (dx, dy, dz) intersects the box defined by the obstacle.
     """
     xmin = min(obs["x1"], obs["x2"])
     xmax = max(obs["x1"], obs["x2"])
@@ -72,19 +72,19 @@ def _ray_box_intersect(
     elif pz < zmin or pz > zmax:
         return False
 
-    # <= et non < : une boîte d'épaisseur nulle (x1==x2, ex. mur en retour)
-    # donne t_near == t_far ; l'inégalité stricte l'ignorait silencieusement.
+    # <= and not <: a zero-thickness box (x1==x2, e.g. return wall)
+    # gives t_near == t_far; the strict inequality silently ignored it.
     return (
         t_near <= t_far and t_near > 0.0
-    )  # t_near > 0 exclut les obstacles attachés à la façade (ailes)
+    )  # t_near > 0 excludes obstacles attached to the facade (wings)
 
 
 def _normalize_obstacle(obs: dict) -> dict:
-    """Normalise les clés d'un obstacle (format UI ox1… → x1…)."""
+    """Normalize an obstacle's keys (UI format ox1… → x1…)."""
     if "x1" in obs:
-        # Un dict déjà normalisé peut être partiel (config ancienne ou saisie
-        # manuelle) : on complète les clés manquantes pour éviter un KeyError
-        # dans _ray_box_intersect.
+        # An already normalized dict may be partial (old config or manual
+        # input): fill in the missing keys to avoid a KeyError
+        # in _ray_box_intersect.
         return {
             "x1": obs.get("x1", 0.0),
             "y1": obs.get("y1", 0.0),
@@ -160,12 +160,12 @@ def compute_window(
         }
     )
 
-    # Discrétisation proportionnelle à la taille de la fenêtre
+    # Discretization proportional to the window size
     resolution = 100  # pts/m
     nx = max(1, int(W * resolution))
     nz = max(1, int(Hw * resolution))
 
-    # Direction du rayon vers le soleil depuis l'origine (0,0,0)
+    # Ray direction towards the sun from the origin (0,0,0)
     dir_x = math.sin(g_rad) * math.cos(h_rad)
     dir_y = math.cos(g_rad) * math.cos(h_rad)
     dir_z = math.sin(h_rad)
@@ -175,7 +175,7 @@ def compute_window(
         x_w = (ix + 0.5) * W / nx
         for iz in range(nz):
             z_w = (iz + 0.5) * Hw / nz
-            # Ombre d'embrasure (un seul côté, côté du soleil)
+            # Reveal shadow (one side only, the sun side)
             if gamma >= 0:
                 if x_w > W - d_lat:
                     continue

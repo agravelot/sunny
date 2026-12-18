@@ -1,14 +1,14 @@
-J'ai construit un simulateur interactif complet. Ce qu'il fait :
+I built a complete interactive simulator. What it does:
 
-**Entrées** : latitude, date, heure solaire, orientation de la façade (compas ou azimut libre), largeur/hauteur de la fenêtre, épaisseur du mur (embrasure), et un mur écran optionnel (distance D + hauteur Hm).
+**Inputs**: latitude, date, solar hour, facade orientation (compass or free azimuth), window width/height, wall thickness (reveal), and an optional screen wall (distance D + height Hm).
 
-**Calculs** (formules du message précédent) :
-- Position du soleil (altitude h, azimut As) à partir de la déclinaison terrestre
-- Écart azimutal γ, angle d'incidence θ, angle de profil hp
-- Ombre portée des tableaux latéraux et du linteau (dues à l'épaisseur du mur)
-- Ligne d'ombre projetée par le mur écran extérieur
-- % de surface vitrée réellement éclairée
+**Computations** (formulas from the previous message):
+- Sun position (elevation h, azimuth As) from the Earth's declination
+- Azimuth offset γ, incidence angle θ, profile angle hp
+- Cast shadow of the lateral reveals and of the lintel (due to the wall thickness)
+- Shadow line projected by the external screen wall
+- % of glazed area actually lit
 
-**Visualisation** : vue en plan (masque latéral, direction du rayon) + coupe verticale (partie éclairée en ambre, partie à l'ombre en gris-bleu), qui se mettent à jour en temps réel.
+**Visualization**: plan view (lateral mask, ray direction) + vertical section (lit part in amber, shaded part in gray-blue), which update in real time.
 
-Deux limites à connaître : le modèle ignore l'équation du temps et la réfraction atmosphérique (l'heure entrée est une heure solaire approximative, pas l'heure légale) — si tu veux, je peux affiner avec la longitude et le fuseau horaire pour convertir une vraie heure locale.
+Two limits to be aware of: the model ignores the equation of time and atmospheric refraction (the hour entered is an approximate solar hour, not legal time) — if you want, I can refine it with the longitude and the time zone to convert a real local time.

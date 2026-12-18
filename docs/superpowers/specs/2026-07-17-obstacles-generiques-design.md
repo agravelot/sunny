@@ -1,75 +1,74 @@
-# Obstacles génériques 3D
+# Generic 3D obstacles
 
-**Date :** 2026-07-17
-**Statut :** design validé, en attente d'implémentation
+**Date:** 2026-07-17
+**Status:** design approved, awaiting implementation
 
-## Contexte
+## Context
 
-L'intégration Sunny modélise actuellement un seul type d'obstacle : un mur-écran
-infini horizontalement (`screen_distance` / `screen_height`). Ce modèle ne couvre
-pas le cas d'une aile de bâtiment qui projette de l'ombre latéralement sur la
-fenêtre, ni d'autres types d'obstructions 3D.
+The Sunny integration currently models a single type of obstruction: an infinitely
+wide horizontal screen wall (`screen_distance` / `screen_height`). This model does
+not cover the case of a building wing casting shade laterally onto the window, nor
+other types of 3D obstruction.
 
-On remplace le mur-écran unique par un système d'obstacles 3D génériques, chaque
-obstacle étant une boîte alignée définie par 2 coins opposés.
+The single screen wall is replaced by a system of generic 3D obstacles, each
+obstacle being an axis-aligned box defined by 2 opposite corners.
 
-## 1. Modèle de données
+## 1. Data model
 
-### Coordonnées locales à la fenêtre
+### Coordinates local to the window
 
-| Axe | Signification | Positif vers |
+| Axis | Meaning | Positive towards |
 |-----|--------------|-------------|
-| `x` | gauche / droite le long de la façade | droite |
-| `y` | distance depuis la façade | extérieur |
-| `z` | hauteur depuis le bas de la fenêtre | haut |
+| `x` | left / right along the facade | right |
+| `y` | distance from the facade | outside |
+| `z` | height from the bottom of the window | up |
 
-Origine `(0, 0, 0)` = coin bas-gauche de la fenêtre, sur le plan de la façade.
+Origin `(0, 0, 0)` = bottom-left corner of the window, on the facade plane.
 
-### Obstacle = boîte 3D alignée, définie par 2 coins opposés
+### Obstacle = axis-aligned 3D box, defined by 2 opposite corners
 
 ```json
 {"x1": -10, "y1": 0, "z1": 0, "x2": 0.5, "y2": 3, "z2": 6}
 ```
 
-| Param | Signification |
+| Param | Meaning |
 |-------|--------------|
-| `x1, x2` | positions gauche/droite (m) |
-| `y1, y2` | distances depuis la façade (m) |
-| `z1, z2` | hauteurs depuis le bas de la fenêtre (m) |
+| `x1, x2` | left/right positions (m) |
+| `y1, y2` | distances from the facade (m) |
+| `z1, z2` | heights from the bottom of the window (m) |
 
-La boîte occupe `[min(x1,x2), max(x1,x2)] × [min(y1,y2), max(y1,y2)] × [min(z1,z2), max(z1,z2)]`.
-Les coins peuvent être donnés dans n'importe quel ordre — `min`/`max` normalise.
+The box occupies `[min(x1,x2), max(x1,x2)] × [min(y1,y2), max(y1,y2)] × [min(z1,z2), max(z1,z2)]`.
+The corners may be given in any order — `min`/`max` normalizes.
 
-La représentation `(x1,y1,z1), (x2,y2,z2)` laisse la porte ouverte à des boîtes
-orientées dans le futur (les 2 points seraient alors les coins d'une boîte en
-rotation).
+The `(x1,y1,z1), (x2,y2,z2)` representation leaves the door open to oriented
+boxes in the future (the 2 points would then be the corners of a rotated box).
 
-### Exemples
+### Examples
 
-**Aile gauche**
+**Left wing**
 ```json
 {"x1": -10, "y1": 0, "z1": 0, "x2": 0.5, "y2": 3, "z2": 6}
 ```
-→ boîte de x=-10 à x=0.5, y=0 à y=3, z=0 à z=6
+→ box from x=-10 to x=0.5, y=0 to y=3, z=0 to z=6
 
-**Mur en face (équivalent ancien écran)**
+**Facing wall (equivalent of the former screen)**
 ```json
 {"x1": -10000, "y1": 5, "z1": 0, "x2": 10000, "y2": 5.01, "z2": 3}
 ```
-→ plan vertical infini horizontalement, à 5m, hauteur 3m
+→ vertical plane, infinitely wide horizontally, at 5m, height 3m
 
-### Stockage dans la config
+### Storage in the config
 
-Chaque fenêtre a un champ `obstacles` (liste, vide par défaut) :
+Each window has an `obstacles` field (list, empty by default):
 
 ```python
 CONF_OBSTACLES = "obstacles"
 DEFAULT_OBSTACLES: list[dict] = []
 ```
 
-Les champs `screen_distance` et `screen_height` sont **supprimés**.
+The `screen_distance` and `screen_height` fields are **removed**.
 
-### Constantes
+### Constants
 
 ```python
 CONF_OBSTACLES = "obstacles"
@@ -88,9 +87,9 @@ DEFAULT_OBSTACLE_Y2 = 1.0
 DEFAULT_OBSTACLE_Z2 = 1.0
 ```
 
-### Migration automatique
+### Automatic migration
 
-Au démarrage (`__init__.py`), si une fenêtre a `screen_distance > 0` :
+At startup (`__init__.py`), if a window has `screen_distance > 0`:
 
 ```python
 obstacle_frontal = {
@@ -99,13 +98,13 @@ obstacle_frontal = {
 }
 ```
 
-Les anciens champs `screen_distance` et `screen_height` sont retirés de la config
-sauvegardée via `hass.config_entries.async_update_entry()`. La migration est
-idempotente (détecte la présence d'`obstacles` pour éviter une double conversion).
+The former `screen_distance` and `screen_height` fields are removed from the saved
+config via `hass.config_entries.async_update_entry()`. The migration is idempotent
+(detects the presence of `obstacles` to avoid a double conversion).
 
-## 2. Calcul des ombres (`solar_math.py`)
+## 2. Shadow computation (`solar_math.py`)
 
-### Nouvelle signature
+### New signature
 
 ```python
 def compute_window(
@@ -118,188 +117,188 @@ def compute_window(
 ) -> dict:
 ```
 
-`D` et `Hm` sont retirés, remplacés par `obstacles`.
+`D` and `Hm` are removed, replaced by `obstacles`.
 
-### Algorithme
+### Algorithm
 
-1. Dip d'horizon, γ, behind → inchangé
-2. Si `behind=True` → retour immédiat (inchangé)
-3. Calcul de θ, hp, d_lat, d_vert (ombres d'embrasure révélées) → inchangé
-4. **Étape obstacles** :
-   - Résolution proportionnelle à la taille : `nx = max(1, int(W × R))`, `nz = max(1, int(Hw × R))` avec `R = 100` pts/m
-   - Pour chaque cellule `(ix, iz)` → point central `(x_w, 0, z_w)`
-   - Rayon vers le soleil : direction `(sin(γ)·cos(h), cos(γ)·cos(h), sin(h))`
-   - Intersection rayon-boîte (slab method) contre chaque obstacle
-   - Si le rayon intersecte un obstacle → point à l'ombre
-5. Zone éclairée = points non bloqués × surface d'une cellule
-6. `lit_pct` et `lit_area_m2` calculés comme avant
+1. Horizon dip, γ, behind → unchanged
+2. If `behind=True` → immediate return (unchanged)
+3. Computation of θ, hp, d_lat, d_vert (reveal shadows) → unchanged
+4. **Obstacles step**:
+   - Resolution proportional to size: `nx = max(1, int(W × R))`, `nz = max(1, int(Hw × R))` with `R = 100` pts/m
+   - For each cell `(ix, iz)` → central point `(x_w, 0, z_w)`
+   - Ray towards the sun: direction `(sin(γ)·cos(h), cos(γ)·cos(h), sin(h))`
+   - Ray-box intersection (slab method) against each obstacle
+   - If the ray intersects an obstacle → point in shadow
+5. Lit area = unblocked points × area of one cell
+6. `lit_pct` and `lit_area_m2` computed as before
 
-### Intersection rayon-boîte (slab method)
+### Ray-box intersection (slab method)
 
-Pour un rayon `P + t·D` et une boîte normalisée `[xmin, xmax] × [ymin, ymax] × [zmin, zmax]` :
+For a ray `P + t·D` and a normalized box `[xmin, xmax] × [ymin, ymax] × [zmin, zmax]`:
 
 ```
 tmin = max(
-    (xmin - Px)/Dx si Dx>0 sinon (xmax - Px)/Dx,
-    (ymin - Py)/Dy si Dy>0 sinon (ymax - Py)/Dy,
-    (zmin - Pz)/Dz si Dz>0 sinon (zmax - Pz)/Dz,
+    (xmin - Px)/Dx if Dx>0 else (xmax - Px)/Dx,
+    (ymin - Py)/Dy if Dy>0 else (ymax - Py)/Dy,
+    (zmin - Pz)/Dz if Dz>0 else (zmax - Pz)/Dz,
 )
 tmax = min(
-    (xmax - Px)/Dx si Dx>0 sinon (xmin - Px)/Dx,
-    (ymax - Py)/Dy si Dy>0 sinon (ymin - Py)/Dy,
-    (zmax - Pz)/Dz si Dz>0 sinon (zmin - Pz)/Dz,
+    (xmax - Px)/Dx if Dx>0 else (xmin - Px)/Dx,
+    (ymax - Py)/Dy if Dy>0 else (ymin - Py)/Dy,
+    (zmax - Pz)/Dz if Dz>0 else (zmin - Pz)/Dz,
 )
-intersection si tmin < tmax et tmax > 0
+intersection if tmin < tmax and tmax > 0
 ```
 
-Gérer `Dx == 0`, `Dy == 0`, `Dz == 0` (rayon parallèle à un plan de la boîte) :
-si `Px` est hors de `[xmin, xmax]` → pas d'intersection.
+Handle `Dx == 0`, `Dy == 0`, `Dz == 0` (ray parallel to a plane of the box):
+if `Px` is outside `[xmin, xmax]` → no intersection.
 
-### Sortie
+### Output
 
-Les champs `y_ombre` et `screen_blocks_all` sont **supprimés** du dict résultat.
-Tous les autres champs restent inchangés.
+The `y_ombre` and `screen_blocks_all` fields are **removed** from the result dict.
+All other fields remain unchanged.
 
-Nouveau champ ajouté au dict pour les stratégies :
-- `obstacles` : la liste brute des obstacles (pour `_lit_at_cover_position`)
+New field added to the dict for the strategies:
+- `obstacles`: the raw list of obstacles (for `_lit_at_cover_position`)
 
-## 3. Stratégies (`strategies.py`)
+## 3. Strategies (`strategies.py`)
 
-### `_lit_at_cover_position(data, cover_pos)` — repensé
+### `_lit_at_cover_position(data, cover_pos)` — rethought
 
-Actuellement basée sur `y_ombre` (bande d'ombre depuis le bas) et `d_vert`
-(bande depuis le haut). Avec les obstacles génériques, l'ombre n'est plus une
-simple bande horizontale.
+Currently based on `y_ombre` (shadow band from the bottom) and `d_vert`
+(band from the top). With generic obstacles, the shadow is no longer a
+simple horizontal band.
 
-**Nouvelle approche :** discrétisation identique à `compute_window()`.
+**New approach:** discretization identical to `compute_window()`.
 
-1. Extraire `W`, `Hw`, `d_lat`, `d_vert`, `obstacles`, `gamma`, `hp` du dict `data`
-2. Construire la grille `nx × nz` (même résolution `R=100`)
-3. Pour chaque point de la grille :
-   - Si dans l'ombre d'embrasure (d_lat / d_vert) → point bloqué
-   - Si rayon vers le soleil intersecte un obstacle → point bloqué
-   - Sinon : appliquer le modèle store (tilt / levée) comme actuellement
-4. Retourner le pourcentage moyen
+1. Extract `W`, `Hw`, `d_lat`, `d_vert`, `obstacles`, `gamma`, `hp` from the `data` dict
+2. Build the `nx × nz` grid (same resolution `R=100`)
+3. For each point of the grid:
+   - If within the reveal shadow (d_lat / d_vert) → blocked point
+   - If the ray towards the sun intersects an obstacle → blocked point
+   - Otherwise: apply the cover model (tilt / lift) as currently
+4. Return the average percentage
 
-Le point 3 bénéficie d'une optimisation : une fonction `_build_shadow_mask(data)`
-construit la grille `nx × nz` de booléens (`True` = non ombré) une seule fois.
-Cette fonction est partagée entre `_lit_at_cover_position()`, `search_cover_position()`,
-et `_block_all_position()`.
+Point 3 benefits from an optimization: a `_build_shadow_mask(data)` function
+builds the `nx × nz` grid of booleans (`True` = not shaded) only once.
+This function is shared between `_lit_at_cover_position()`, `search_cover_position()`,
+and `_block_all_position()`.
 
 ### `search_cover_position(data, target_pct)`
 
-Remplacer `data.get("screen_blocks_all")` par `data.get("lit_pct", 0) == 0`.
-Cette fonction est utilisée par `TargetIlluminationStrategy` avec `target_pct > 0`
-→ l'early return est correct : si `lit_pct == 0` (tout ombré), retourne 100
-(store ouvert, rien à bloquer).
+Replace `data.get("screen_blocks_all")` with `data.get("lit_pct", 0) == 0`.
+This function is used by `TargetIlluminationStrategy` with `target_pct > 0`
+→ the early return is correct: if `lit_pct == 0` (everything shaded), returns 100
+(blind open, nothing to block).
 
-Les conditions deviennent :
+The conditions become:
 ```python
 if data.get("behind") or data.get("lit_pct", 0) == 0:
     return 100
 ```
 
-### `_block_all_position(data)` — nouveau helper
+### `_block_all_position(data)` — new helper
 
-Calcule la position minimale du store qui bloque tout soleil direct,
-quelle que soit la forme de l'ombre (bande horizontale ou motif 3D complexe).
+Computes the minimum blind position that blocks all direct sunlight,
+whatever the shape of the shadow (horizontal band or complex 3D pattern).
 
-Principe : trouver le point non-ombré le plus bas de la fenêtre, et positionner
-le bas du store juste en dessous. Le store couvre la zone éclairée, l'ombre
-couvre le reste.
+Principle: find the lowest unshaded point of the window, and place the bottom
+of the blind just below it. The blind covers the lit area, the shadow
+covers the rest.
 
 ```python
 def _block_all_position(data: dict) -> int:
-    """Trouve la position du store qui bloque tout soleil direct."""
+    """Find the blind position that blocks all direct sunlight."""
     if data.get("behind") or data.get("lit_pct", 0) == 0:
         return 100
     Hw = data["window_height"]
-    # Utilise la même grille que _lit_at_cover_position
+    # Uses the same grid as _lit_at_cover_position
     mask = _build_shadow_mask(data)
-    # Trouve le y minimal (depuis le bas) parmi les points non ombrés
+    # Finds the minimal y (from the bottom) among the unshaded points
     nz = len(mask[0])
     for iz in range(nz):
-        z = (iz + 0.5) * Hw / nz  # y depuis le bas de la fenêtre
+        z = (iz + 0.5) * Hw / nz  # y from the bottom of the window
         if any(mask[ix][iz] for ix in range(len(mask))):
-            # Au moins un point non ombré à cette hauteur
+            # At least one unshaded point at this height
             pos = 100.0 * z / Hw
             return max(0, min(100, round(pos)))
     return 100
 ```
 
-La boucle itère de bas en haut (`iz = 0` est le bas). Dès qu'elle trouve une
-ligne avec au moins un point non ombré, elle positionne le store pour couvrir
-à partir de cette hauteur. Formule généralisée de l'ancien `pos = 100 × y_ombre / Hw`.
+The loop iterates from bottom to top (`iz = 0` is the bottom). As soon as it finds
+a row with at least one unshaded point, it positions the blind to cover from
+that height on. Generalized formula of the former `pos = 100 × y_ombre / Hw`.
 
 ### `BlockAllStrategy`
 
-**Avant :** `pos = 100 * y_ombre / Hw`
+**Before:** `pos = 100 * y_ombre / Hw`
 
-**Après :** `return _block_all_position(data)`
+**After:** `return _block_all_position(data)`
 
 ### `TemperatureGuardStrategy`
 
-**Avant :** calcul manuel `y_ombre / Hw`
+**Before:** manual computation `y_ombre / Hw`
 
-**Après :** `return _block_all_position(data)` quand chaud + soleil,
-`return 100` sinon.
+**After:** `return _block_all_position(data)` when hot + sun,
+`return 100` otherwise.
 
-### Autres stratégies
+### Other strategies
 
-| Stratégie | Utilise | Impact |
+| Strategy | Uses | Impact |
 |-----------|---------|--------|
-| `WinterPassiveStrategy` | `lit_pct` | Aucun — déjà basé sur lit_pct |
-| `ProportionalStrategy` | `lit_pct` | Aucun |
-| `ThresholdStrategy` | `lit_pct` | Aucun |
-| `TargetIlluminationStrategy` | `search_cover_position(data, target)` | Aucun — target > 0, la recherche fonctionne |
-| `AlwaysClosedStrategy` | rien | Aucun |
-| `AlwaysOpenStrategy` | rien | Aucun |
-| `PrivacyNightStrategy` | `solar_altitude` | Aucun |
+| `WinterPassiveStrategy` | `lit_pct` | None — already based on lit_pct |
+| `ProportionalStrategy` | `lit_pct` | None |
+| `ThresholdStrategy` | `lit_pct` | None |
+| `TargetIlluminationStrategy` | `search_cover_position(data, target)` | None — target > 0, the search works |
+| `AlwaysClosedStrategy` | nothing | None |
+| `AlwaysOpenStrategy` | nothing | None |
+| `PrivacyNightStrategy` | `solar_altitude` | None |
 
 ## 4. Config flow (`config_flow.py`)
 
-### Suppression des champs écran
+### Removal of the screen fields
 
-Retirer `CONF_SCREEN_DISTANCE` et `CONF_SCREEN_HEIGHT` de `_build_window_schema()`.
+Remove `CONF_SCREEN_DISTANCE` and `CONF_SCREEN_HEIGHT` from `_build_window_schema()`.
 
-### Sous-menu obstacles
+### Obstacles submenu
 
-Dans `SunnyOptionsFlow.async_step_init()`, ajouter `"obstacles"` aux actions.
-L'action `obstacles` + sélection d'une fenêtre mène à `async_step_obstacles()`.
+In `SunnyOptionsFlow.async_step_init()`, add `"obstacles"` to the actions.
+The `obstacles` action + selection of a window leads to `async_step_obstacles()`.
 
 ```
 async_step_obstacles(window_idx) :
-  → liste des obstacles du window_idx avec :
-    - obstacle N : boutons "edit" / "delete"
+  → list of the obstacles of window_idx with:
+    - obstacle N: "edit" / "delete" buttons
     - "+ Ajouter un obstacle"
     - "← Retour"
 ```
 
 ```
 async_step_add_obstacle() :
-  → formulaire 6 champs : x1, y1, z1, x2, y2, z2
-  → validation : nombres valides, pas de contrainte min/max
-  → retour à async_step_obstacles
+  → 6-field form: x1, y1, z1, x2, y2, z2
+  → validation: valid numbers, no min/max constraint
+  → back to async_step_obstacles
 ```
 
 ```
 async_step_edit_obstacle(obstacle_idx) :
-  → formulaire pré-rempli avec les valeurs actuelles
-  → retour à async_step_obstacles
+  → form pre-filled with the current values
+  → back to async_step_obstacles
 ```
 
-### Ranges des champs dans le formulaire
+### Field ranges in the form
 
-| Champ | Range | Défaut |
+| Field | Range | Default |
 |-------|-------|--------|
-| `x1` | -100 à 100 | 0 |
-| `y1` | 0 à 50 | 0 |
-| `z1` | 0 à 50 | 0 |
-| `x2` | -100 à 100 | 1 |
-| `y2` | 0 à 50 | 1 |
-| `z2` | 0 à 50 | 1 |
+| `x1` | -100 to 100 | 0 |
+| `y1` | 0 to 50 | 0 |
+| `z1` | 0 to 50 | 0 |
+| `x2` | -100 to 100 | 1 |
+| `y2` | 0 to 50 | 1 |
+| `z2` | 0 to 50 | 1 |
 
-### `strings.json` — traductions à ajouter
+### `strings.json` — translations to add
 
 ```json
 "obstacles": {
@@ -325,47 +324,47 @@ async_step_edit_obstacle(obstacle_idx) :
 }
 ```
 
-## 5. Simulateur
+## 5. Simulator
 
-**Ignoré pour le moment** — sera mis à jour dans une PR séparée.
+**Ignored for now** — will be updated in a separate PR.
 
-## 6. Fichiers impactés
+## 6. Impacted files
 
-| Fichier | Changement |
+| File | Change |
 |---------|-----------|
-| `const.py` | Remplacer `CONF_SCREEN_*` / `DEFAULT_SCREEN_*` par `CONF_OBSTACLES` + constantes obstacle |
-| `solar_math.py` | `compute_window()` : remplacer `D, Hm` par `obstacles`, ajouter grille + ray-box, retirer `y_ombre`/`screen_blocks_all`, ajouter `obstacles` au résultat |
-| `strategies.py` | `_lit_at_cover_position()` repensé via grille + shadow_mask, nouveau helper `_block_all_position()`, remplacer `screen_blocks_all` par `lit_pct == 0` |
-| `coordinator.py` | Lire `obstacles` au lieu de `sd, sh`, passer à `compute_window()`, ajouter `obstacles` au dict `data` |
-| `config_flow.py` | Retirer champs écran de `_build_window_schema()`, ajouter sous-menu obstacles (3 steps) |
-| `__init__.py` | Migration auto `screen_distance > 0` → `obstacles` |
-| `sensor.py` | Retirer `screen_blocks_all` des `extra_state_attributes` |
-| `strings.json` | Retirer les traductions `screen_distance`/`screen_height`, ajouter celles des obstacles |
-| `simulateur_ensoleillement_fenetre.html` | **Ignoré pour le moment** (demande utilisateur) |
-| `tests/test_solar_math.py` | Nouveaux tests obstacles, supprimer tests `screen_*` |
-| `tests/test_strategies.py` | Adapter données de test (obstacles au lieu de y_ombre/screen_blocks_all) |
+| `const.py` | Replace `CONF_SCREEN_*` / `DEFAULT_SCREEN_*` with `CONF_OBSTACLES` + obstacle constants |
+| `solar_math.py` | `compute_window()`: replace `D, Hm` with `obstacles`, add grid + ray-box, remove `y_ombre`/`screen_blocks_all`, add `obstacles` to the result |
+| `strategies.py` | `_lit_at_cover_position()` rethought via grid + shadow_mask, new helper `_block_all_position()`, replace `screen_blocks_all` with `lit_pct == 0` |
+| `coordinator.py` | Read `obstacles` instead of `sd, sh`, pass it to `compute_window()`, add `obstacles` to the `data` dict |
+| `config_flow.py` | Remove screen fields from `_build_window_schema()`, add obstacles submenu (3 steps) |
+| `__init__.py` | Auto migration `screen_distance > 0` → `obstacles` |
+| `sensor.py` | Remove `screen_blocks_all` from `extra_state_attributes` |
+| `strings.json` | Remove the `screen_distance`/`screen_height` translations, add the obstacle ones |
+| `simulateur_ensoleillement_fenetre.html` | **Ignored for now** (user request) |
+| `tests/test_solar_math.py` | New obstacle tests, delete `screen_*` tests |
+| `tests/test_strategies.py` | Adapt test data (obstacles instead of y_ombre/screen_blocks_all) |
 
-## 7. Plan de test
+## 7. Test plan
 
-### Nouveaux tests `test_solar_math.py`
+### New tests `test_solar_math.py`
 
-- `test_no_obstacles_full_sun` — liste vide, 100% éclairé
-- `test_single_frontal_wall` — équivalent à l'ancien mur-écran via obstacle `(x1=-10000, x2=10000, y1=D, y2=D+0.01, z1=0, z2=Hm)`
-- `test_single_lateral_wing_left` — aile à gauche, γ < 0 → ombre partielle
-- `test_single_lateral_wing_right` — aile à droite, γ > 0 → ombre partielle
-- `test_lateral_wing_behind` — γ opposé à l'aile → pas d'ombre
-- `test_multiple_obstacles_combined` — mur frontal + aile latérale, ombres cumulées
-- `test_obstacle_discretization_resolution` — nx/nz proportionnel à W/Hw
-- `test_migration_screen_to_obstacle` — screen_distance > 0 converti correctement
+- `test_no_obstacles_full_sun` — empty list, 100% lit
+- `test_single_frontal_wall` — equivalent of the former screen wall via obstacle `(x1=-10000, x2=10000, y1=D, y2=D+0.01, z1=0, z2=Hm)`
+- `test_single_lateral_wing_left` — wing on the left, γ < 0 → partial shadow
+- `test_single_lateral_wing_right` — wing on the right, γ > 0 → partial shadow
+- `test_lateral_wing_behind` — γ opposite to the wing → no shadow
+- `test_multiple_obstacles_combined` — frontal wall + lateral wing, cumulative shadows
+- `test_obstacle_discretization_resolution` — nx/nz proportional to W/Hw
+- `test_migration_screen_to_obstacle` — screen_distance > 0 converted correctly
 
-### Tests à adapter `test_strategies.py`
+### Tests to adapt `test_strategies.py`
 
-- Fixtures : remplacer `y_ombre`/`screen_blocks_all` par des données `obstacles`
-  qui produisent le même `lit_pct`
-- Tests `BlockAll` : vérifier que `_block_all_position(data)` donne le même résultat
-  que l'ancien `100 * y_ombre / Hw` pour un obstacle frontal équivalent
-- Tests `TemperatureGuard` : idem
+- Fixtures: replace `y_ombre`/`screen_blocks_all` with `obstacles` data
+  producing the same `lit_pct`
+- `BlockAll` tests: check that `_block_all_position(data)` gives the same result
+  as the former `100 * y_ombre / Hw` for an equivalent frontal obstacle
+- `TemperatureGuard` tests: same
 
-### Tests à supprimer
+### Tests to delete
 
-- Tests spécifiques à `screen_distance`/`screen_height`/`y_ombre` dans `test_solar_math.py`
+- Tests specific to `screen_distance`/`screen_height`/`y_ombre` in `test_solar_math.py`

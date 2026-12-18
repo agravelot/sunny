@@ -1,4 +1,4 @@
-"""Stratégies de pilotage des stores."""
+"""Blind control strategies."""
 
 import math
 from abc import ABC, abstractmethod
@@ -9,9 +9,9 @@ except ImportError:
     from solar_math import _ray_box_intersect
 
 
-# Condition météo HA → couverture nuageuse (%) lorsque l'entité weather
-# n'expose pas l'attribut cloud_coverage (ex. met.no). Les conditions non
-# listées (windy, exceptional…) sont considérées comme indéterminées.
+# HA weather condition → cloud coverage (%) when the weather entity
+# does not expose the cloud_coverage attribute (e.g. met.no). The conditions
+# not listed (windy, exceptional…) are considered undetermined.
 _CONDITION_CLOUD_PCT: dict[str, float] = {
     "sunny": 0.0,
     "clear-night": 0.0,
@@ -36,10 +36,10 @@ def _as_float(value) -> float | None:
 
 
 def cloud_fraction(cloud_coverage, weather_condition) -> float | None:
-    """Fraction de ciel couvert (0-1), ou None si indéterminée.
+    """Fraction of covered sky (0-1), or None if undetermined.
 
-    Priorité à l'attribut ``cloud_coverage`` de l'entité météo ; à défaut, la
-    condition (``rainy``, ``cloudy``…). None ⇒ aucune atténuation appliquée.
+    Priority to the weather entity's ``cloud_coverage`` attribute; failing
+    that, the condition (``rainy``, ``cloudy``…). None ⇒ no attenuation applied.
     """
     value = _as_float(cloud_coverage)
     if value is not None:
@@ -55,12 +55,12 @@ def apply_cloud_factor(
     cloud_coverage,
     weather_condition,
 ) -> float:
-    """Réduit l'ensoleillement direct estimé selon la couverture nuageuse.
+    """Reduce the estimated direct sunlight according to cloud coverage.
 
-    ``cloud_factor`` (0-100) est l'influence des nuages : 0 les ignore, 100
-    annule tout soleil direct sous un ciel entièrement couvert. L'ensoleillement
-    est purement géométrique ; c'est ici qu'on le corrige des nuages, une fois
-    pour toutes les stratégies.
+    ``cloud_factor`` (0-100) is the cloud influence: 0 ignores them, 100
+    cancels all direct sunlight under a fully covered sky. Sunlight is purely
+    geometric; it is here that it is corrected for clouds, once for all
+    strategies.
     """
     factor = _as_float(cloud_factor)
     if not factor or factor <= 0:
@@ -72,24 +72,24 @@ def apply_cloud_factor(
 
 
 class BaseStrategy(ABC):
-    """Classe de base pour une stratégie de pilotage."""
+    """Base class for a control strategy."""
 
     name: str
     label: str = ""
 
     @abstractmethod
     def compute_position(self, data: dict) -> int:
-        """Calcule la position désirée du store (0=fermé, 100=ouvert)."""
+        """Compute the blind's desired position (0=closed, 100=open)."""
 
 
 def _lit_at_cover_position(
     data: dict, cover_pos: float, mask: list[list[bool]] | None = None
 ) -> float:
-    """Calcule le pourcentage d'éclairement si le store est à cover_pos %.
+    """Compute the lighting percentage if the blind is at cover_pos %.
 
-    Utilise un masque d'ombre pré-calculé (ombres d'embrasure + obstacles 3D)
-    et applique le modèle store (tilt / levée) par-dessus. `mask` permet de
-    réutiliser un masque déjà construit (les recherches l'appellent en boucle).
+    Use a precomputed shadow mask (reveal shadows + 3D obstacles)
+    and apply the blind model (tilt / lift) on top. `mask` allows
+    reusing an already built mask (searches call it in a loop).
     """
     Hw = data.get("window_height", 1.0)
     W = data.get("window_width", 1.0)
@@ -110,14 +110,14 @@ def _lit_at_cover_position(
     nz = len(mask[0])
     cell_area = area / (nx * nz)
 
-    # Position du bas du store (depuis le haut)
+    # Blind bottom position (from the top)
     if tilt_threshold <= 0 or tilt_threshold >= 100:
         y_cover = Hw * (1.0 - cover_pos / 100.0)
     else:
         effective_pos = (cover_pos - tilt_threshold) / (100.0 - tilt_threshold) * 100.0
         y_cover = Hw * (1.0 - effective_pos / 100.0)
 
-    # Hauteur du store depuis le bas : Hw - y_cover
+    # Blind height from the bottom: Hw - y_cover
     store_bottom_from_bottom = Hw - y_cover
 
     lit_area = 0.0
@@ -143,9 +143,9 @@ def _lit_at_cover_position(
 
 
 def _build_shadow_mask(data: dict) -> list[list[bool]]:
-    """Construit un masque booléen nx × nz : True = non ombré.
+    """Build a boolean nx × nz mask: True = not shaded.
 
-    Combine les ombres d'embrasure (d_lat, d_vert) et les obstacles 3D.
+    Combine the reveal shadows (d_lat, d_vert) and the 3D obstacles.
     """
     W = data.get("window_width", 1.0)
     Hw = data.get("window_height", 1.0)
@@ -191,10 +191,10 @@ def _build_shadow_mask(data: dict) -> list[list[bool]]:
 
 
 def _block_all_position(data: dict) -> int:
-    """Trouve la position du store qui bloque tout soleil direct.
+    """Find the blind position that blocks all direct sunlight.
 
-    Parcourt la grille de bas en haut et retourne la position où le bas
-    du store couvre tous les points non ombrés.
+    Scan the grid from bottom to top and return the position where the
+    bottom of the blind covers all unshaded points.
     """
     if data.get("behind") or data.get("lit_pct", 0) == 0:
         return 100
@@ -217,22 +217,22 @@ def _block_all_position(data: dict) -> int:
 
 
 def search_cover_position(data: dict, target_pct: float) -> int:
-    """Recherche binaire optimisée (5% + binaire) de la position du store
-    qui donne au moins target_pct % d'ensoleillement. Retourne 0-100."""
+    """Optimized binary search (5% + binary) for the blind position
+    giving at least target_pct % of sunlight. Return 0-100."""
     if data.get("behind") or data.get("lit_pct", 0) == 0:
         return 100
 
-    # Le masque d'ombre ne dépend que des données de la fenêtre : constant
-    # pendant toute la recherche. On le calcule une fois et on le passe aux
-    # appels au lieu de le reconstruire (~28×/fenêtre/rafraîchissement).
+    # The shadow mask depends only on the window data: constant
+    # throughout the search. It is computed once and passed to the
+    # calls instead of rebuilding it (~28×/window/refresh).
     mask = _build_shadow_mask(data)
 
-    # Étape 1 : balayage par pas de 5 %
+    # Step 1: scan in 5 % steps
     lo, hi = 100, 0
     found = False
     prev_lit = _lit_at_cover_position(data, 0, mask)
     if prev_lit >= target_pct:
-        return 0  # même tout fermé, assez de lumière (cas rare)
+        return 0  # even fully closed, enough light (rare case)
 
     for p in range(5, 101, 5):
         lit = _lit_at_cover_position(data, p, mask)
@@ -243,12 +243,12 @@ def search_cover_position(data: dict, target_pct: float) -> int:
         prev_lit = lit
 
     if not found:
-        # Cible inatteignable : la lumière maximale (store ouvert) est sous
-        # target_pct. Ouvrir en grand donne le maximum disponible ; se fermer
-        # irait à l'opposé de l'intention de la stratégie.
+        # Target unreachable: the maximum light (blind open) is below
+        # target_pct. Opening wide gives the maximum available; closing
+        # would go against the strategy's intent.
         return 100
 
-    # Étape 2 : recherche binaire dans [lo, hi] pour trouver le minimum >= target_pct
+    # Step 2: binary search in [lo, hi] to find the minimum >= target_pct
     for _ in range(8):
         mid = (lo + hi) / 2.0
         lit = _lit_at_cover_position(data, mid, mask)
@@ -261,33 +261,33 @@ def search_cover_position(data: dict, target_pct: float) -> int:
 
 
 def search_cover_position_max(data: dict, max_pct: float) -> int:
-    """Recherche la position la plus ouverte dont l'éclairement reste ≤ max_pct.
+    """Search the most open position whose lighting stays ≤ max_pct.
 
-    Contrairement à search_cover_position (qui garantit AU MOINS target_pct),
-    cette variante plafonne l'ensoleillement : on ferme juste assez pour ne
-    jamais dépasser max_pct. Retourne 0-100."""
+    Unlike search_cover_position (which guarantees AT LEAST target_pct),
+    this variant caps sunlight: close just enough to never
+    exceed max_pct. Return 0-100."""
     if data.get("behind") or data.get("lit_pct", 0) == 0:
         return 100
 
-    # Masque constant pendant la recherche : calculé une fois (cf. ci-dessus).
+    # Constant mask during the search: computed once (cf. above).
     mask = _build_shadow_mask(data)
 
-    # Même tout ouvert, on reste sous le plafond : on ouvre en grand.
+    # Even fully open, we stay under the ceiling: open wide.
     if _lit_at_cover_position(data, 100, mask) <= max_pct:
         return 100
 
-    # Même tout fermé, on dépasse le plafond : on ne peut pas faire mieux.
+    # Even fully closed, we exceed the ceiling: cannot do better.
     if _lit_at_cover_position(data, 0, mask) > max_pct:
         return 0
 
-    # Étape 1 : balayage par pas de 5 % pour localiser la traversée.
+    # Step 1: scan in 5 % steps to locate the crossing.
     lo, hi = 0, 100
     for p in range(5, 101, 5):
         if _lit_at_cover_position(data, p, mask) > max_pct:
             lo, hi = p - 5, p
             break
 
-    # Étape 2 : recherche binaire de la position la plus ouverte ≤ max_pct.
+    # Step 2: binary search for the most open position ≤ max_pct.
     for _ in range(8):
         mid = (lo + hi) / 2.0
         if _lit_at_cover_position(data, mid, mask) <= max_pct:
@@ -304,14 +304,14 @@ def compute_glare_flags(
     open_margins: dict[str, bool],
     close_margins: dict[str, bool],
 ) -> dict[str, dict[str, bool]]:
-    """Calcule les flags can_open / can_close pour la priorité anti-éblouissement.
+    """Compute the can_open / can_close flags for the anti-glare priority.
 
-    Tier 0 = pas de soleil direct, tier 1 = soleil direct.
+    Tier 0 = no direct sunlight, tier 1 = direct sunlight.
 
-    - Ouverture : une fenêtre tier 0 ouvre toujours ; une fenêtre tier 1
-      n'ouvre que lorsqu'aucune fenêtre tier 0 de son groupe n'a de marge.
-    - Fermeture : une fenêtre tier 1 ferme toujours ; une fenêtre tier 0 ne
-      ferme que lorsqu'aucune fenêtre tier 1 de son groupe n'a de marge.
+    - Opening: a tier 0 window always opens; a tier 1 window
+      opens only when no tier 0 window in its group has margin.
+    - Closing: a tier 1 window always closes; a tier 0 window
+      closes only when no tier 1 window in its group has margin.
     """
     flags: dict[str, dict[str, bool]] = {}
     for group in groups:
@@ -329,12 +329,12 @@ def compute_glare_flags(
 
 
 # ---------------------------------------------------------------------------
-# Stratégies
+# Strategies
 # ---------------------------------------------------------------------------
 
 
 class BlockAllStrategy(BaseStrategy):
-    """Bloque tout le soleil direct — été / canicule."""
+    """Block all direct sunlight — summer / heatwave."""
 
     name = "block_all"
     label = "Bloquer tout soleil direct (été/canicule)"
@@ -344,7 +344,7 @@ class BlockAllStrategy(BaseStrategy):
 
 
 class WinterPassiveStrategy(BaseStrategy):
-    """Chauffage solaire passif — hiver : ouvert si soleil, fermé sinon."""
+    """Passive solar heating — winter: open if sun, closed otherwise."""
 
     name = "winter_passive"
     label = "Chauffage passif hiver (soleil=ouvert, sinon=fermé)"
@@ -357,7 +357,7 @@ class WinterPassiveStrategy(BaseStrategy):
 
 
 class ProportionalStrategy(BaseStrategy):
-    """Proportionnel à l'ensoleillement : plus il y a de soleil, plus on ferme."""
+    """Proportional to sunlight: the more sun, the more it closes."""
 
     name = "proportional"
     label = "Proportionnel à l'ensoleillement"
@@ -371,7 +371,7 @@ class ProportionalStrategy(BaseStrategy):
 
 
 class ThresholdStrategy(BaseStrategy):
-    """Seuil simple : ferme au-dessus d'un seuil, ouvre en-dessous."""
+    """Simple threshold: closes above a threshold, opens below."""
 
     name = "threshold"
     label = "Seuil (ferme si ensoleillé, ouvre si ombre)"
@@ -381,16 +381,16 @@ class ThresholdStrategy(BaseStrategy):
         low = data.get("strategy_low", 20.0)
         lit_pct = data.get("lit_pct", 0)
         if lit_pct >= high:
-            return 0  # fermé
+            return 0  # closed
         if lit_pct <= low:
-            return 100  # ouvert
-        # zone intermédiaire : interpolation linéaire
+            return 100  # open
+        # intermediate zone: linear interpolation
         ratio = (lit_pct - low) / (high - low)
         return round(100.0 - ratio * 100.0)
 
 
 class TemperatureGuardStrategy(BaseStrategy):
-    """Garde-fou température : ferme s'il fait chaud ET qu'il y a du soleil."""
+    """Temperature guard: closes if it is hot AND there is sun."""
 
     name = "temperature_guard"
     label = "Garde-fou température (chaud+soleil=fermé)"
@@ -406,7 +406,7 @@ class TemperatureGuardStrategy(BaseStrategy):
 
 
 class PrivacyNightStrategy(BaseStrategy):
-    """Intimité nocturne : ferme la nuit, laisse ouvert le jour."""
+    """Night privacy: closes at night, leaves open during the day."""
 
     name = "privacy_night"
     label = "Intimité nocturne (fermé la nuit)"
@@ -419,7 +419,7 @@ class PrivacyNightStrategy(BaseStrategy):
 
 
 class TargetIlluminationStrategy(BaseStrategy):
-    """Cible d'ensoleillement précis : maintient un % d'éclairement donné."""
+    """Precise sunlight target: maintains a given lighting %."""
 
     name = "target_illumination"
     label = "Cible d'ensoleillement"
@@ -430,7 +430,7 @@ class TargetIlluminationStrategy(BaseStrategy):
 
 
 class MaxIlluminationStrategy(BaseStrategy):
-    """Plafond d'ensoleillement : ferme pour ne jamais dépasser un % donné."""
+    """Sunlight ceiling: closes to never exceed a given %."""
 
     name = "max_illumination"
     label = "Ensoleillement maximal (plafond, ne pas dépasser)"
@@ -441,7 +441,7 @@ class MaxIlluminationStrategy(BaseStrategy):
 
 
 class AlwaysClosedStrategy(BaseStrategy):
-    """Toujours fermé — isolation thermique, absence prolongée."""
+    """Always closed — thermal insulation, extended absence."""
 
     name = "always_closed"
     label = "Toujours fermé"
@@ -451,7 +451,7 @@ class AlwaysClosedStrategy(BaseStrategy):
 
 
 class AlwaysOpenStrategy(BaseStrategy):
-    """Toujours ouvert — lumière naturelle maximale."""
+    """Always open — maximum natural light."""
 
     name = "always_open"
     label = "Toujours ouvert"
@@ -461,7 +461,7 @@ class AlwaysOpenStrategy(BaseStrategy):
 
 
 class LuxTargetStrategy(BaseStrategy):
-    """Régulation par capteur lux intérieur — seuil + hystérésis + pas fixe."""
+    """Indoor lux sensor regulation — threshold + hysteresis + fixed step."""
 
     name = "lux_target"
     label = "Cible lux intérieur (capteur)"
@@ -484,12 +484,12 @@ class LuxTargetStrategy(BaseStrategy):
 
 
 class LuxTargetGlareStrategy(BaseStrategy):
-    """Régulation lux anti-éblouissement — priorité aux fenêtres sans soleil direct.
+    """Anti-glare lux regulation — priority to windows without direct sunlight.
 
-    Les flags can_open / can_close sont calculés par le coordinator pour le
-    groupe de fenêtres partageant un capteur lux :
-    - ouverture : les fenêtres sans soleil direct d'abord
-    - fermeture : les fenêtres ensoleillées d'abord
+    The can_open / can_close flags are computed by the coordinator for the
+    group of windows sharing a lux sensor:
+    - opening: windows without direct sunlight first
+    - closing: sunlit windows first
     """
 
     name = "lux_target_glare"
@@ -515,7 +515,7 @@ class LuxTargetGlareStrategy(BaseStrategy):
 
 
 # ---------------------------------------------------------------------------
-# Registre
+# Registry
 # ---------------------------------------------------------------------------
 
 STRATEGIES: dict[str, BaseStrategy] = {

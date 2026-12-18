@@ -1,4 +1,4 @@
-"""Constantes pour l'intégration Sunny."""
+"""Constants for the Sunny integration."""
 
 DOMAIN = "sunny"
 
@@ -15,8 +15,8 @@ CONF_HEIGHT = "height"
 CONF_WALL_THICKNESS = "wall_thickness"
 CONF_OBSTACLES = "obstacles"
 
-# Clés canoniques : identiques aux clés stockées dans les options.
-# Les anciennes clés "ox1"… sont migrées au démarrage (__init__.py).
+# Canonical keys: identical to the keys stored in the options.
+# Legacy keys "ox1"… are migrated at startup (__init__.py).
 CONF_OBSTACLE_X1 = "x1"
 CONF_OBSTACLE_Y1 = "y1"
 CONF_OBSTACLE_Z1 = "z1"
@@ -80,7 +80,7 @@ DEFAULT_LUX_LOW = 3000.0
 DEFAULT_LUX_STEP = 10
 DEFAULT_STAGGER_DELAY = 1
 
-# Après un mouvement du volet, les capteurs lux sont considérés périmés
-# pendant cette pause (s) : la valeur mesurée ne reflète plus l'état
-# lumineux courant de la pièce.
+# After a blind movement, lux sensors are considered stale for this
+# pause (s): the measured value no longer reflects the current light
+# state of the room.
 LUX_GRACE_SECONDS = 60

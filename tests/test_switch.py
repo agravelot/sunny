@@ -1,4 +1,4 @@
-"""Tests unitaires pour le switch de pilotage automatique."""
+"""Unit tests for the auto-control switch."""
 
 import sys
 import time
@@ -12,7 +12,7 @@ sys.path.insert(0, str(SRC))
 
 
 # ---------------------------------------------------------------------------
-# Mocks des modules Home Assistant
+# Mocks of the Home Assistant modules
 # ---------------------------------------------------------------------------
 
 
@@ -56,8 +56,8 @@ class _MockSelectEntity:
 
 
 class _MockDataUpdateCoordinator:
-    # SunnyCoordinator hérite de DataUpdateCoordinator[dict[str, Any]] :
-    # le mock doit supporter la souscription.
+    # SunnyCoordinator inherits from DataUpdateCoordinator[dict[str, Any]]:
+    # the mock must support subscription.
     __class_getitem__ = classmethod(lambda cls, item: cls)
 
     def __init__(self, *args, **kwargs):
@@ -203,7 +203,7 @@ def switch_instance(mock_coordinator, device_info, mock_hass):
 
 
 def _windows_options_with_test_at(idx):
-    """Options avec le volet de test en position `idx` dans la liste."""
+    """Options with the test blind at position `idx` in the list."""
     windows = [
         {"name": f"Autre{i}", "cover_entity": f"cover.autre{i}", "id": f"fid{i}"}
         for i in range(idx)
@@ -213,7 +213,7 @@ def _windows_options_with_test_at(idx):
 
 
 def _mock_state(state_value, current_position=None):
-    """Crée un mock State avec .state = state_value et attributes."""
+    """Create a mock State with .state = state_value and attributes."""
     state = MagicMock()
     state.state = state_value
     attrs = {}
@@ -330,7 +330,7 @@ class TestSunnyAutoControlSwitch:
         mock_hass.async_create_task.assert_not_called()
 
     def test_pending_command_blocks_reapply(self, switch_instance, mock_hass):
-        """Une commande en cours (non expirée) empêche un nouvel envoi."""
+        """A pending command (not expired) prevents a new send."""
         switch_instance._attr_is_on = True
         switch_instance._command_target = 50
         switch_instance._command_threshold = 3
@@ -344,7 +344,7 @@ class TestSunnyAutoControlSwitch:
         switch_instance.async_write_ha_state.assert_called_once()
 
     def test_expired_command_overridden_disables(self, switch_instance, mock_hass):
-        """Commande expirée + volet loin de la cible → intervention manuelle → off."""
+        """Expired command + blind far from target → manual intervention → off."""
         switch_instance._attr_is_on = True
         switch_instance._command_target = 50
         switch_instance._command_expires_at = time.monotonic() - 1
@@ -359,7 +359,7 @@ class TestSunnyAutoControlSwitch:
         switch_instance.async_write_ha_state.assert_called_once()
 
     def test_expired_command_at_desired_no_reapply(self, switch_instance, mock_hass):
-        """Commande expirée mais le volet est à la cible → aucune ré-application."""
+        """Expired command but the blind is at the target → no re-application."""
         switch_instance._attr_is_on = True
         switch_instance._command_target = 50
         switch_instance._command_expires_at = time.monotonic() - 1
@@ -377,8 +377,8 @@ class TestSunnyAutoControlSwitch:
     def test_expired_command_reached_target_reapplies_new_desired(
         self, switch_instance, mock_coordinator, mock_hass
     ):
-        """Commande expirée mais cible commandée atteinte → pas de disable,
-        la nouvelle position désirée (dérivée entre-temps) est appliquée."""
+        """Expired command but commanded target reached → no disable,
+        the new desired position (derived meanwhile) is applied."""
         switch_instance._attr_is_on = True
         switch_instance._command_target = 50
         switch_instance._command_expires_at = time.monotonic() - 1
@@ -490,8 +490,8 @@ class TestSunnyAutoControlSwitch:
     async def test_apply_staggered_stale_positional_index(
         self, switch_instance, mock_coordinator, mock_hass
     ):
-        """Régression : index positionnel obsolète après retrait d'une fenêtre."""
-        switch_instance._window_idx = 3  # obsolète : options courantes ≠ construction
+        """Regression: stale positional index after removing a window."""
+        switch_instance._window_idx = 3  # stale: current options ≠ construction
         mock_coordinator.entry.options = _windows_options_with_test_at(1)
         mock_coordinator.stagger_delay = 2
         mock_hass.services.async_call.reset_mock()
@@ -504,7 +504,7 @@ class TestSunnyAutoControlSwitch:
     async def test_apply_staggered_matches_window_by_id(
         self, switch_instance, mock_coordinator, mock_hass
     ):
-        """Avant l'index positionnel, l'id stable résout la fenêtre."""
+        """Before the positional index, the stable id resolves the window."""
         switch_instance._window_idx = 0
         mock_coordinator.entry.options = {
             "windows": [
@@ -524,7 +524,7 @@ class TestSunnyAutoControlSwitch:
     async def test_apply_staggered_falls_back_to_positional_index(
         self, switch_instance, mock_coordinator, mock_hass
     ):
-        """Sans cover_entity ni id, l'index de construction reste le repli."""
+        """Without cover_entity or id, the construction index remains the fallback."""
         switch_instance._window_idx = 1
         mock_coordinator.entry.options = {"windows": [{"name": "Autre0"}, {"name": "Autre1"}]}
         mock_coordinator.stagger_delay = 3
@@ -538,7 +538,7 @@ class TestSunnyAutoControlSwitch:
     async def test_apply_staggered_delegates_to_apply_position(
         self, switch_instance, mock_coordinator, mock_hass
     ):
-        """Vérifie que _apply_staggered appelle bien _apply_position avec les bons arguments."""
+        """Check that _apply_staggered really calls _apply_position with the right arguments."""
         mock_coordinator.stagger_delay = 0
         mock_hass.services.async_call.reset_mock()
         with patch("asyncio.sleep", new_callable=AsyncMock):
@@ -557,10 +557,10 @@ class TestSunnyAutoControlSwitch:
 
 
 class TestWindowIdLookup:
-    """Régression : les données coordinator sont lues par window_id, pas par nom.
+    """Regression: coordinator data is read by window_id, not by name.
 
-    Deux fenêtres peuvent porter le même nom (noms créés avant la validation
-    ou ne différant que par la casse) : chaque switch doit piloter SON cover.
+    Two windows may share the same name (names created before validation
+    or differing only by case): each switch must control ITS cover.
     """
 
     def _make(self, mock_hass, name, window_id, window_idx=0):
@@ -621,7 +621,7 @@ class TestWindowIdLookup:
 
 
 class TestShouldApply:
-    """Tests unitaires pour la méthode _should_apply."""
+    """Unit tests for the _should_apply method."""
 
     def _make_switch(self, mock_hass):
         coord = MagicMock()
@@ -702,7 +702,7 @@ class TestShouldApply:
 
 
 class TestOnCoverStateChange:
-    """Tests unitaires pour la détection d'intervention manuelle."""
+    """Unit tests for manual intervention detection."""
 
     def _make_switch(self, mock_hass, desired_position=50):
         coord = MagicMock()
@@ -741,7 +741,7 @@ class TestOnCoverStateChange:
     # --- command_target suppression ---
 
     def test_command_target_suppresses(self, mock_hass):
-        """Position intermédiaire ignorée quand Sunny a une cible en cours."""
+        """Intermediate position ignored while Sunny has a pending target."""
         s = self._make_switch(mock_hass, desired_position=0)
         s._attr_is_on = True
         s._command_target = 0
@@ -754,7 +754,7 @@ class TestOnCoverStateChange:
         s.async_write_ha_state.assert_not_called()
 
     def test_command_target_cleared_at_destination(self, mock_hass):
-        """_command_target est clear quand le cover atteint sa destination."""
+        """_command_target is cleared when the cover reaches its destination."""
         s = self._make_switch(mock_hass, desired_position=0)
         s._attr_is_on = True
         s._command_target = 0
@@ -767,7 +767,7 @@ class TestOnCoverStateChange:
         s.async_write_ha_state.assert_not_called()
 
     def test_command_target_cleared_within_threshold(self, mock_hass):
-        """_command_target est clear quand le cover est proche de la destination."""
+        """_command_target is cleared when the cover is close to the destination."""
         s = self._make_switch(mock_hass, desired_position=0)
         s._attr_is_on = True
         s._command_target = 0
@@ -780,7 +780,7 @@ class TestOnCoverStateChange:
         s.async_write_ha_state.assert_not_called()
 
     def test_command_target_far_from_target_still_suppressed(self, mock_hass):
-        """Même loin de la cible, on supprime pendant le transit."""
+        """Even far from the target, events are suppressed during transit."""
         s = self._make_switch(mock_hass, desired_position=0)
         s._attr_is_on = True
         s._command_target = 0
@@ -793,7 +793,7 @@ class TestOnCoverStateChange:
         s.async_write_ha_state.assert_not_called()
 
     def test_command_target_suppresses_same_state_different_position(self, mock_hass):
-        """Même état mais position différente → encore en transit → supprimé."""
+        """Same state but different position → still in transit → suppressed."""
         s = self._make_switch(mock_hass, desired_position=0)
         s._attr_is_on = True
         s._command_target = 0
@@ -813,7 +813,7 @@ class TestOnCoverStateChange:
         s.async_write_ha_state.assert_not_called()
 
     def test_command_target_state_changed_position_match(self, mock_hass):
-        """Changement d'état ET position correspond → command_target est clear."""
+        """State change AND matching position → command_target is cleared."""
         s = self._make_switch(mock_hass, desired_position=0)
         s._attr_is_on = True
         s._command_target = 0
@@ -833,7 +833,7 @@ class TestOnCoverStateChange:
         s.async_write_ha_state.assert_not_called()
 
     def test_command_target_state_changed_far_from_target_disables(self, mock_hass):
-        """Changement d'état + position qui s'éloigne de la cible → intervention manuelle."""
+        """State change + position moving away from target → manual intervention."""
         s = self._make_switch(mock_hass, desired_position=0)
         s._attr_is_on = True
         s._command_target = 0
@@ -853,7 +853,7 @@ class TestOnCoverStateChange:
         s.async_write_ha_state.assert_called_once()
 
     def test_command_target_suppresses_without_old_state(self, mock_hass):
-        """Quand old_state est absent, la détection de position fonctionne."""
+        """When old_state is absent, position detection still works."""
         s = self._make_switch(mock_hass, desired_position=0)
         s._attr_is_on = True
         s._command_target = 0
@@ -866,7 +866,7 @@ class TestOnCoverStateChange:
         s.async_write_ha_state.assert_not_called()
 
     def test_number_to_number_transit_suppressed(self, mock_hass):
-        """Cover qui reporte directement des nombres (pas open/closed)."""
+        """Cover that reports numbers directly (not open/closed)."""
         s = self._make_switch(mock_hass, desired_position=0)
         s._attr_is_on = True
         s._command_target = 0
@@ -884,7 +884,7 @@ class TestOnCoverStateChange:
         s.async_write_ha_state.assert_not_called()
 
     def test_number_to_number_destination_clears(self, mock_hass):
-        """Cover numérique : '30' → '0' avec target=0 → clear."""
+        """Numeric cover: '30' → '0' with target=0 → clear."""
         s = self._make_switch(mock_hass, desired_position=0)
         s._attr_is_on = True
         s._command_target = 0
@@ -904,13 +904,13 @@ class TestOnCoverStateChange:
     # --- full flow regression tests ---
 
     def test_full_flow_close_then_manual_open_disables(self, mock_hass):
-        """Sunny ferme → transit → destination → ouverture manuelle → auto-disable."""
+        """Sunny closes → transit → destination → manual opening → auto-disable."""
         s = self._make_switch(mock_hass, desired_position=0)
         s._attr_is_on = True
         s._command_target = 0
         s._command_threshold = 3
 
-        # Transit : même état, position intermédiaire
+        # Transit: same state, intermediate position
         s._on_cover_state_change(
             self._event(
                 "open",
@@ -922,7 +922,7 @@ class TestOnCoverStateChange:
         assert s._attr_is_on is True
         assert s._command_target == 0
 
-        # Destination : état change, position correspond
+        # Destination: state changes, position matches
         s._on_cover_state_change(
             self._event(
                 "closed",
@@ -934,7 +934,7 @@ class TestOnCoverStateChange:
         assert s._attr_is_on is True
         assert s._command_target is None
 
-        # Intervention manuelle
+        # Manual intervention
         s.async_write_ha_state.reset_mock()
         s._on_cover_state_change(
             self._event(
@@ -948,7 +948,7 @@ class TestOnCoverStateChange:
         s.async_write_ha_state.assert_called_once()
 
     def test_full_flow_open_then_manual_close_disables(self, mock_hass):
-        """Sunny ouvre → transit → destination → fermeture manuelle → auto-disable."""
+        """Sunny opens → transit → destination → manual closing → auto-disable."""
         s = self._make_switch(mock_hass, desired_position=100)
         s._attr_is_on = True
         s._command_target = 100
@@ -978,7 +978,7 @@ class TestOnCoverStateChange:
         assert s._attr_is_on is True
         assert s._command_target is None
 
-        # Fermeture manuelle
+        # Manual closing
         s.async_write_ha_state.reset_mock()
         s._on_cover_state_change(
             self._event(
@@ -992,7 +992,7 @@ class TestOnCoverStateChange:
         s.async_write_ha_state.assert_called_once()
 
     def test_turn_off_during_transit_clears_target(self, mock_hass):
-        """Turn off pendant le transit → _command_target est clear, détection armée."""
+        """Turn off during transit → _command_target is cleared, detection armed."""
         s = self._make_switch(mock_hass, desired_position=0)
         s._attr_is_on = True
         s._command_target = 0
@@ -1008,11 +1008,11 @@ class TestOnCoverStateChange:
         )
         assert s._command_target == 0
 
-        # L'utilisateur désactive manuellement
+        # The user disables manually
         s._attr_is_on = False
         s._command_target = None
 
-        # Changement d'état suivant
+        # Next state change
         s._on_cover_state_change(
             self._event(
                 "closed",
@@ -1024,7 +1024,7 @@ class TestOnCoverStateChange:
         assert s._attr_is_on is False
 
     def test_transit_with_opening_closing_states(self, mock_hass):
-        """Cover qui utilise les états 'opening'/'closing'."""
+        """Cover that uses the 'opening'/'closing' states."""
         s = self._make_switch(mock_hass, desired_position=100)
         s._attr_is_on = True
         s._command_target = 100
@@ -1053,7 +1053,7 @@ class TestOnCoverStateChange:
         assert s._command_target is None
 
     def test_command_target_without_coordinator_data(self, mock_hass):
-        """Quand les données coordinator sont vides, command_target supprime quand même."""
+        """When coordinator data is empty, command_target still suppresses."""
         s = self._make_switch(mock_hass, desired_position=0)
         s.coordinator.data = {}
         s._attr_is_on = True
@@ -1227,10 +1227,10 @@ class TestOnCoverStateChange:
         assert s._attr_is_on is False
         s.async_write_ha_state.assert_called_once()
 
-    # --- intervention manuelle : éloignement / expiration / arrêt ---
+    # --- manual intervention: divergence / expiration / stop ---
 
     def test_divergence_during_transit_disables(self, mock_hass):
-        """Le cover s'éloigne de la cible auto → intervention manuelle → auto off."""
+        """The cover moves away from the auto target → manual intervention → auto off."""
         s = self._make_switch(mock_hass, desired_position=0)
         s._attr_is_on = True
         s._command_target = 0
@@ -1250,7 +1250,7 @@ class TestOnCoverStateChange:
         s.async_write_ha_state.assert_called_once()
 
     def test_converging_transit_stays_suppressed(self, mock_hass):
-        """Position qui se rapproche de la cible auto → toujours supprimé."""
+        """Position moving closer to the auto target → still suppressed."""
         s = self._make_switch(mock_hass, desired_position=0)
         s._attr_is_on = True
         s._command_target = 0
@@ -1270,7 +1270,7 @@ class TestOnCoverStateChange:
         s.async_write_ha_state.assert_not_called()
 
     def test_expired_command_disables(self, mock_hass):
-        """Commande auto expirée sans atteinte de la cible → intervention manuelle."""
+        """Auto command expired without reaching the target → manual intervention."""
         s = self._make_switch(mock_hass, desired_position=50)
         s._attr_is_on = True
         s._command_target = 50
@@ -1290,7 +1290,7 @@ class TestOnCoverStateChange:
         s.async_write_ha_state.assert_called_once()
 
     def test_expired_command_at_desired_stays_on(self, mock_hass):
-        """Commande expirée mais le cover a atteint la cible → pas de désactivation."""
+        """Expired command but the cover reached the target → no deactivation."""
         s = self._make_switch(mock_hass, desired_position=50)
         s._attr_is_on = True
         s._command_target = 50
@@ -1309,7 +1309,7 @@ class TestOnCoverStateChange:
         s.async_write_ha_state.assert_not_called()
 
     def test_settle_at_wrong_position_disables(self, mock_hass):
-        """Arrêt (moving→open) sur une position loin de la cible → manuel → off."""
+        """Stop (moving→open) at a position far from the target → manual → off."""
         s = self._make_switch(mock_hass, desired_position=0)
         s._attr_is_on = True
         s._command_target = 0
@@ -1329,7 +1329,7 @@ class TestOnCoverStateChange:
         s.async_write_ha_state.assert_called_once()
 
     def test_settle_at_desired_stays_on(self, mock_hass):
-        """Arrêt (moving→closed) sur la position désirée → pilotage auto maintenu."""
+        """Stop (moving→closed) at the desired position → auto control maintained."""
         s = self._make_switch(mock_hass, desired_position=0)
         s._attr_is_on = True
         s._command_target = 0
@@ -1348,17 +1348,17 @@ class TestOnCoverStateChange:
         assert s._command_target is None
         s.async_write_ha_state.assert_not_called()
 
-    # --- régression : settle après arrivée (snapshot desired périmé) ---
+    # --- regression: settle after arrival (stale desired snapshot) ---
 
     def test_settle_after_arrival_does_not_disable(self, mock_hass):
-        """Arrivée à la cible auto puis event de settle : le snapshot
-        desired_position peut être périmé (lux_target) → pas de désactivation."""
+        """Arrival at the auto target then a settle event: the desired_position
+        snapshot may be stale (lux_target) → no deactivation."""
         s = self._make_switch(mock_hass, desired_position=95)
         s._attr_is_on = True
         s._command_target = 90
         s._command_threshold = 3
 
-        # Arrivée : position à la cible → command_target clear
+        # Arrival: position at target → command_target clear
         s._on_cover_state_change(
             self._event(
                 "opening",
@@ -1369,7 +1369,7 @@ class TestOnCoverStateChange:
         )
         assert s._command_target is None
 
-        # Settle : opening→open, position inchangée
+        # Settle: opening→open, position unchanged
         s._on_cover_state_change(
             self._event(
                 "open",
@@ -1383,7 +1383,7 @@ class TestOnCoverStateChange:
         s.async_write_ha_state.assert_not_called()
 
     def test_manual_move_after_arrival_still_disables(self, mock_hass):
-        """Après l'arrivée, une vraie intervention manuelle désactive toujours."""
+        """After arrival, a real manual intervention still disables."""
         s = self._make_switch(mock_hass, desired_position=95)
         s._attr_is_on = True
         s._command_target = 90
@@ -1418,7 +1418,7 @@ class TestOnCoverStateChange:
 
 
 class TestCommandWasOverridden:
-    """Tests unitaires pour _command_was_overridden."""
+    """Unit tests for _command_was_overridden."""
 
     def _make_switch(self, mock_hass):
         coord = MagicMock()
@@ -1468,7 +1468,7 @@ class TestCommandWasOverridden:
 
 
 class TestSettleTransition:
-    """Tests unitaires pour _is_settle_transition."""
+    """Unit tests for _is_settle_transition."""
 
     def test_moving_to_open_true(self):
         assert (
@@ -1531,7 +1531,7 @@ class TestSettleTransition:
 
 
 class TestResolvePosition:
-    """Tests unitaires pour _resolve_position."""
+    """Unit tests for _resolve_position."""
 
     def test_from_state_value(self):
         state = _mock_state("50")
@@ -1565,15 +1565,15 @@ class TestResolvePosition:
 
 
 # ---------------------------------------------------------------------------
-# Régression : cible publiée de façon optimiste avant le mouvement
+# Regression: target published optimistically before movement
 # ---------------------------------------------------------------------------
 
 
 class TestOptimisticTargetReport:
-    """MQTT/Zigbee2MQTT publie current_position=cible dès la commande.
+    """MQTT/Zigbee2MQTT publishes current_position=target as soon as commanded.
 
-    Le premier événement physique (position réelle de départ) ne doit pas
-    être pris pour une intervention manuelle.
+    The first physical event (actual starting position) must not be taken
+    for a manual intervention.
     """
 
     def _make_switch(self, mock_hass, desired_position=100, threshold=8):
@@ -1613,17 +1613,17 @@ class TestOptimisticTargetReport:
         mock_hass.states.get.return_value = _mock_state("closed", 0)
         s._set_command_target(100, 8)
 
-        # cible publiée avant tout déplacement
+        # target published before any movement
         s._on_cover_state_change(self._event("closed", 100, "closed", 0))
         assert s._command_target == 100
         assert s._attr_is_on is True
 
-        # premier mouvement physique
+        # first physical movement
         s._on_cover_state_change(self._event("open", 4, "closed", 100))
         assert s._command_target == 100
         assert s._attr_is_on is True
 
-        # arrivée réelle
+        # actual arrival
         s._on_cover_state_change(self._event("open", 100, "open", 96))
         assert s._command_target is None
         assert s._attr_is_on is True

@@ -1,22 +1,22 @@
-# Stratégie lux_target — Implementation Plan
+# lux_target strategy — Implementation Plan
 
 > **For agentic workers:** REQUIRED SUB-SKILL: Use superpowers:subagent-driven-development (recommended) or superpowers:executing-plans to implement this plan task-by-task. Steps use checkbox (`- [ ]`) syntax for tracking.
 
-**Goal:** Ajouter une stratégie de régulation par capteur lux intérieur (seuil + hystérésis + pas fixe) avec sélection de capteurs par liste explicite ou zone HA.
+**Goal:** Add a regulation strategy driven by an indoor lux sensor (threshold + hysteresis + fixed step) with sensor selection by explicit list or HA area.
 
-**Architecture:** Stratégie stateless `LuxTargetStrategy` dans `strategies.py`. Le coordinateur lit l'état du cover et des capteurs, vérifie la fraîcheur (`sensor.last_updated > cover.last_changed`), agrège les valeurs fraîches, puis délègue le calcul à la stratégie. Le switch existant applique la position comme pour les autres stratégies.
+**Architecture:** Stateless `LuxTargetStrategy` strategy in `strategies.py`. The coordinator reads the state of the cover and of the sensors, checks freshness (`sensor.last_updated > cover.last_changed`), aggregates the fresh values, then delegates the computation to the strategy. The existing switch applies the position as for the other strategies.
 
 **Tech Stack:** Python, Home Assistant DataUpdateCoordinator, voluptuous, entity_registry
 
 ## Global Constraints
 
-- Tout en français (code, logs, UI)
-- Stratégie pure (pas d'état interne)
-- `sensor.last_updated > cover.last_changed` avant tout recalcul
-- Capteurs explicites (`lux_sensors`) prioritaires sur zone HA (`lux_area_id`)
-- Si aucun capteur frais → position inchangée
-- Départ à 100% (ouvert), le switch gère l'application incrémentale
-- Tests unitaires sans Home Assistant
+- Everything in French (code, logs, UI)
+- Pure strategy (no internal state)
+- `sensor.last_updated > cover.last_changed` before any recomputation
+- Explicit sensors (`lux_sensors`) take priority over HA area (`lux_area_id`)
+- If no fresh sensor → position unchanged
+- Start at 100% (open), the switch handles the incremental application
+- Unit tests without Home Assistant
 
 ## Design Doc
 
@@ -24,7 +24,7 @@
 
 ---
 
-### Task 1: Nouvelles constantes
+### Task 1: New constants
 
 **Files:**
 - Modify: `custom_components/sunny/const.py`
@@ -32,9 +32,9 @@
 **Interfaces:**
 - Produces: `CONF_LUX_SENSORS`, `CONF_LUX_AREA_ID`, `CONF_LUX_HIGH`, `CONF_LUX_LOW`, `CONF_LUX_STEP`, `DEFAULT_LUX_HIGH`, `DEFAULT_LUX_LOW`, `DEFAULT_LUX_STEP`
 
-- [ ] **Step 1: Ajouter les constantes dans const.py**
+- [ ] **Step 1: Add the constants in const.py**
 
-Ajouter après la ligne `CONF_TARGET_ILLUMINATION = "target_illumination"` :
+Add after the line `CONF_TARGET_ILLUMINATION = "target_illumination"`:
 
 ```python
 CONF_LUX_SENSORS = "lux_sensors"
@@ -44,7 +44,7 @@ CONF_LUX_LOW = "lux_low"
 CONF_LUX_STEP = "lux_step"
 ```
 
-Ajouter après la ligne `DEFAULT_TARGET_ILLUMINATION = 30.0` :
+Add after the line `DEFAULT_TARGET_ILLUMINATION = 30.0`:
 
 ```python
 DEFAULT_LUX_HIGH = 5000.0
@@ -61,7 +61,7 @@ git commit -m "add lux_target constants"
 
 ---
 
-### Task 2: Stratégie LuxTargetStrategy
+### Task 2: The LuxTargetStrategy class
 
 **Files:**
 - Modify: `custom_components/sunny/strategies.py:307-321`
@@ -70,13 +70,13 @@ git commit -m "add lux_target constants"
 - Produces: `LuxTargetStrategy` class, registered in `STRATEGIES` dict and `STRATEGY_OPTIONS`
 - Consumes: `BaseStrategy` (existing)
 
-- [ ] **Step 1: Ajouter la classe LuxTargetStrategy**
+- [ ] **Step 1: Add the LuxTargetStrategy class**
 
-Avant le bloc `# ---------------------------------------------------------------------------\n# Registre`, après la classe `AlwaysOpenStrategy`, ajouter :
+Before the `# ---------------------------------------------------------------------------\n# Registry` block, after the `AlwaysOpenStrategy` class, add:
 
 ```python
 class LuxTargetStrategy(BaseStrategy):
-    """Régulation par capteur lux intérieur — seuil + hystérésis + pas fixe."""
+    """Regulation from an indoor lux sensor — threshold + hysteresis + fixed step."""
 
     name = "lux_target"
     label = "Cible lux intérieur (capteur)"
@@ -98,15 +98,15 @@ class LuxTargetStrategy(BaseStrategy):
         return cur
 ```
 
-- [ ] **Step 2: Enregistrer la stratégie dans les dictionnaires**
+- [ ] **Step 2: Register the strategy in the dictionaries**
 
-Dans `STRATEGIES`, ajouter après `"always_open": AlwaysOpenStrategy(),` :
+In `STRATEGIES`, add after `"always_open": AlwaysOpenStrategy(),`:
 
 ```python
     "lux_target": LuxTargetStrategy(),
 ```
 
-Dans `STRATEGY_OPTIONS`, la compréhension `{k: v.label for k, v in STRATEGIES.items()}` inclut automatiquement la nouvelle entrée. Vérifier que la ligne 323 est bien :
+In `STRATEGY_OPTIONS`, the comprehension `{k: v.label for k, v in STRATEGIES.items()}` automatically includes the new entry. Check that line 323 is indeed:
 
 ```python
 STRATEGY_OPTIONS = {k: v.label for k, v in STRATEGIES.items()}
@@ -121,7 +121,7 @@ git commit -m "add LuxTargetStrategy for lux-based regulation"
 
 ---
 
-### Task 3: Coordinateur — lecture capteurs et fraîcheur
+### Task 3: Coordinator — sensor reading and freshness
 
 **Files:**
 - Modify: `custom_components/sunny/coordinator.py`
@@ -130,9 +130,9 @@ git commit -m "add LuxTargetStrategy for lux-based regulation"
 - Consumes: `CONF_LUX_*`, `DEFAULT_LUX_*` from `const.py`, `LuxTargetStrategy` from `strategies.py`
 - Modifies: `_async_update_data` to handle lux_target windows
 
-- [ ] **Step 1: Ajouter les imports**
+- [ ] **Step 1: Add the imports**
 
-Après `from .const import (` ajouter les nouvelles constantes :
+After `from .const import (` add the new constants:
 
 ```python
     CONF_LUX_SENSORS,
@@ -145,21 +145,21 @@ Après `from .const import (` ajouter les nouvelles constantes :
     DEFAULT_LUX_STEP,
 ```
 
-Ajouter l'import de l'entity registry en haut du fichier :
+Add the entity registry import at the top of the file:
 
 ```python
 from homeassistant.helpers import entity_registry as er
 ```
 
-- [ ] **Step 2: Ajouter la méthode helper `_resolve_lux_sensors`**
+- [ ] **Step 2: Add the `_resolve_lux_sensors` helper method**
 
-Dans la classe `SunnyCoordinator`, avant `_async_update_data`, ajouter :
+In the `SunnyCoordinator` class, before `_async_update_data`, add:
 
 ```python
     def _resolve_lux_sensors(self, win: dict) -> list[str]:
-        """Résout la liste des capteurs lux pour une fenêtre.
+        """Resolve the list of lux sensors for a window.
 
-        Priorité : lux_sensors (explicite) > lux_area_id (découverte zone HA).
+        Priority: lux_sensors (explicit) > lux_area_id (HA area discovery).
         """
         explicit = win.get("lux_sensors", [])
         if explicit:
@@ -182,15 +182,15 @@ Dans la classe `SunnyCoordinator`, avant `_async_update_data`, ajouter :
         return sensors
 ```
 
-- [ ] **Step 3: Ajouter la méthode helper `_compute_lux_target_position`**
+- [ ] **Step 3: Add the `_compute_lux_target_position` helper method**
 
-Dans la classe `SunnyCoordinator`, après `_resolve_lux_sensors`, ajouter :
+In the `SunnyCoordinator` class, after `_resolve_lux_sensors`, add:
 
 ```python
     def _compute_lux_target_position(self, win: dict, strategy) -> int:
-        """Calcule la position pour une fenêtre en stratégie lux_target.
+        """Compute the position for a window in the lux_target strategy.
 
-        Retourne la position inchangée si aucun capteur frais.
+        Returns the unchanged position if no sensor is fresh.
         """
         cover_entity = win.get("cover_entity", "")
         cover_state = self.hass.states.get(cover_entity)
@@ -268,9 +268,9 @@ Dans la classe `SunnyCoordinator`, après `_resolve_lux_sensors`, ajouter :
         return new_position
 ```
 
-- [ ] **Step 4: Modifier `_async_update_data` pour les fenêtres lux_target**
+- [ ] **Step 4: Modify `_async_update_data` for the lux_target windows**
 
-Dans la boucle `for idx, win in enumerate(windows):`, après la ligne `strategy_name = win.get("strategy", "block_all")` et avant `strategy = get_strategy(strategy_name)`, ajouter le traitement spécial pour lux_target. Remplacer le bloc :
+In the `for idx, win in enumerate(windows):` loop, after the line `strategy_name = win.get("strategy", "block_all")` and before `strategy = get_strategy(strategy_name)`, add the special handling for lux_target. Replace the block:
 
 ```python
             strategy_name = win.get("strategy", "block_all")
@@ -279,7 +279,7 @@ Dans la boucle `for idx, win in enumerate(windows):`, après la ligne `strategy_
             data["desired_position"] = strategy.compute_position(data)
 ```
 
-par :
+with:
 
 ```python
             strategy_name = win.get("strategy", "block_all")
@@ -300,7 +300,7 @@ git commit -m "add lux sensor resolution and freshness check in coordinator"
 
 ---
 
-### Task 4: Config flow — champs lux_target
+### Task 4: Config flow — lux_target fields
 
 **Files:**
 - Modify: `custom_components/sunny/config_flow.py`
@@ -309,9 +309,9 @@ git commit -m "add lux sensor resolution and freshness check in coordinator"
 - Consumes: `CONF_LUX_*`, `DEFAULT_LUX_*` from `const.py`
 - Modifies: `_build_window_schema` to add lux fields
 
-- [ ] **Step 1: Mettre à jour les imports**
+- [ ] **Step 1: Update the imports**
 
-Dans l'import depuis `.const`, ajouter les nouvelles constantes :
+In the import from `.const`, add the new constants:
 
 ```python
     CONF_LUX_SENSORS,
@@ -324,7 +324,7 @@ Dans l'import depuis `.const`, ajouter les nouvelles constantes :
     DEFAULT_LUX_STEP,
 ```
 
-Dans l'import de `homeassistant.helpers.selector`, ajouter :
+In the `homeassistant.helpers.selector` import, add:
 
 ```python
 from homeassistant.helpers.selector import (
@@ -338,9 +338,9 @@ from homeassistant.helpers.selector import (
 )
 ```
 
-- [ ] **Step 2: Ajouter les champs lux dans `_build_window_schema`**
+- [ ] **Step 2: Add the lux fields in `_build_window_schema`**
 
-Dans `_build_window_schema`, après le bloc `zone_entity`, ajouter les champs lux :
+In `_build_window_schema`, after the `zone_entity` block, add the lux fields:
 
 ```python
         vol.Optional(CONF_LUX_SENSORS, default=defaults.get(CONF_LUX_SENSORS, [])):
@@ -364,17 +364,17 @@ git commit -m "add lux_target fields to config flow"
 
 ---
 
-### Task 5: Traductions strings.json
+### Task 5: strings.json translations
 
 **Files:**
 - Modify: `custom_components/sunny/strings.json`
 
 **Interfaces:**
-- Produces: Labels UI pour les nouveaux champs
+- Produces: UI labels for the new fields
 
-- [ ] **Step 1: Ajouter les traductions dans strings.json**
+- [ ] **Step 1: Add the translations in strings.json**
 
-Dans chaque bloc `data` (step `window`, `edit_window`, `add_window`), ajouter avant la dernière ligne (avant `"zone_entity"` dans `window`/`edit_window`, avant `"target_illumination"` dans `add_window`) :
+In each `data` block (step `window`, `edit_window`, `add_window`), add before the last line (before `"zone_entity"` in `window`/`edit_window`, before `"target_illumination"` in `add_window`):
 
 ```
           "lux_sensors": "Capteurs lux",
@@ -393,7 +393,7 @@ git commit -m "add lux_target UI translations"
 
 ---
 
-### Task 6: Tests unitaires
+### Task 6: Unit tests
 
 **Files:**
 - Modify: `tests/test_strategies.py`
@@ -401,9 +401,9 @@ git commit -m "add lux_target UI translations"
 **Interfaces:**
 - Consumes: `LuxTargetStrategy` from `strategies`
 
-- [ ] **Step 1: Ajouter la classe de tests LuxTargetStrategy**
+- [ ] **Step 1: Add the LuxTargetStrategy test class**
 
-Avant la classe `TestRegistry` (ligne 388), ajouter :
+Before the `TestRegistry` class (line 388), add:
 
 ```python
 class TestLuxTargetStrategy:
@@ -455,32 +455,32 @@ class TestLuxTargetStrategy:
     def test_custom_thresholds(self):
         s = strategies.LuxTargetStrategy()
         data = {"lux_value": 900, "current_position": 50, "lux_high": 1000, "lux_low": 500, "lux_step": 10}
-        assert s.compute_position(data) == 50  # dans la zone morte [500, 1000]
+        assert s.compute_position(data) == 50  # inside the dead zone [500, 1000]
 
     def test_at_exact_high_boundary(self):
         s = strategies.LuxTargetStrategy()
         data = {"lux_value": 5000, "current_position": 50, "lux_high": 5000, "lux_low": 3000, "lux_step": 10}
-        assert s.compute_position(data) == 50  # lux == high → dans la zone morte
+        assert s.compute_position(data) == 50  # lux == high → inside the dead zone
 
     def test_at_exact_low_boundary(self):
         s = strategies.LuxTargetStrategy()
         data = {"lux_value": 3000, "current_position": 50, "lux_high": 5000, "lux_low": 3000, "lux_step": 10}
-        assert s.compute_position(data) == 50  # lux == low → dans la zone morte
+        assert s.compute_position(data) == 50  # lux == low → inside the dead zone
 
     def test_defaults_applied(self):
         s = strategies.LuxTargetStrategy()
         pos = s.compute_position({"lux_value": 6000, "current_position": 50})
-        assert pos == 40  # défauts: high=5000, low=3000, step=10
+        assert pos == 40  # defaults: high=5000, low=3000, step=10
 
     def test_no_current_position_defaults_to_100(self):
         s = strategies.LuxTargetStrategy()
         data = {"lux_value": 2000, "lux_high": 5000, "lux_low": 3000, "lux_step": 10}
-        assert s.compute_position(data) == 100  # current_position défaut 100 → déjà au max
+        assert s.compute_position(data) == 100  # current_position defaults to 100 → already at max
 ```
 
-- [ ] **Step 2: Mettre à jour le test du registre**
+- [ ] **Step 2: Update the registry test**
 
-Dans `TestRegistry.test_strategies_dict`, mettre à jour le `assert len(strategies.STRATEGIES) == 9` en `== 10` et ajouter la vérification :
+In `TestRegistry.test_strategies_dict`, update the `assert len(strategies.STRATEGIES) == 9` to `== 10` and add the check:
 
 ```python
     def test_strategies_dict(self):
@@ -497,13 +497,13 @@ Dans `TestRegistry.test_strategies_dict`, mettre à jour le `assert len(strategi
         assert len(strategies.STRATEGIES) == 10
 ```
 
-- [ ] **Step 3: Exécuter les tests et vérifier**
+- [ ] **Step 3: Run the tests and verify**
 
 ```bash
 python3 -m pytest tests/test_strategies.py -v
 ```
 
-Expected: 14 nouveaux tests + 52 existants = 66 PASS
+Expected: 14 new tests + 52 existing = 66 PASS
 
 - [ ] **Step 4: Commit**
 
@@ -514,20 +514,20 @@ git commit -m "add LuxTargetStrategy unit tests"
 
 ---
 
-### Task 7: Vérification globale
+### Task 7: Global verification
 
 **Files:**
 - None (read-only check)
 
-- [ ] **Step 1: Lancer tous les tests**
+- [ ] **Step 1: Run all tests**
 
 ```bash
 python3 -m pytest tests/ -v
 ```
 
-Expected: 88 tests existants + 14 nouveaux = ~102 PASS
+Expected: 88 existing tests + 14 new = ~102 PASS
 
-- [ ] **Step 2: Vérifier l'import du module stratégies**
+- [ ] **Step 2: Verify the import of the strategies module**
 
 ```bash
 python3 -c "import sys; sys.path.insert(0, 'custom_components/sunny'); import strategies; s = strategies.LuxTargetStrategy(); print(s.name, s.label)"
@@ -535,7 +535,7 @@ python3 -c "import sys; sys.path.insert(0, 'custom_components/sunny'); import st
 
 Expected: `lux_target Cible lux intérieur (capteur)`
 
-- [ ] **Step 3: Commit final si modifications résiduelles**
+- [ ] **Step 3: Final commit if there are residual modifications**
 
 ```bash
 git status

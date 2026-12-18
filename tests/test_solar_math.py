@@ -1,4 +1,4 @@
-"""Tests unitaires pour le moteur de calcul solaire."""
+"""Unit tests for the solar computation engine."""
 
 import math
 import sys
@@ -86,23 +86,23 @@ class TestHorizonDip:
 
     def test_200m(self):
         dip = solar_math.horizon_dip(200)
-        # ~0.45° pour 200m
+        # ~0.45° for 200m
         assert 0.4 < dip < 0.5
 
     def test_1000m(self):
         dip = solar_math.horizon_dip(1000)
-        # ~1.0° pour 1000m
+        # ~1.0° for 1000m
         assert 0.9 < dip < 1.1
 
     def test_high_altitude(self):
         dip = solar_math.horizon_dip(8848)
-        # ~3.0° pour l'Everest
+        # ~3.0° for the Everest
         assert 2.5 < dip < 3.5
 
 
 class TestComputeWindow:
     def test_behind_azimuth(self):
-        """Soleil derrière le mur (gamma > 90°)."""
+        """Sun behind the wall (gamma > 90°)."""
         result = solar_math.compute_window(h=45, As=300, An=180, W=2, Hw=1.5, e=0.25)
         assert result["behind"] is True
         assert result["lit_pct"] == 0.0
@@ -110,13 +110,13 @@ class TestComputeWindow:
         assert result["d_vert"] == 0.0
 
     def test_behind_below_horizon(self):
-        """Soleil sous l'horizon."""
+        """Sun below the horizon."""
         result = solar_math.compute_window(h=-10, As=180, An=180, W=2, Hw=1.5, e=0.25)
         assert result["behind"] is True
         assert result["lit_pct"] == 0.0
 
     def test_full_sun(self):
-        """Plein soleil, pas d'embrasure."""
+        """Full sun, no reveal."""
         result = solar_math.compute_window(h=45, As=180, An=180, W=2, Hw=1.5, e=0)
         assert result["behind"] is False
         assert result["gamma"] == 0.0
@@ -126,7 +126,7 @@ class TestComputeWindow:
         assert approx(result["lit_pct"]) == 100.0
 
     def test_wall_shadow(self):
-        """Ombre portée de l'embrasure."""
+        """Cast shadow of the reveal."""
         result = solar_math.compute_window(h=45, As=210, An=180, W=2, Hw=1.5, e=0.5)
         # gamma = 30°, d_lat = 0.5 * tan(30°) ≈ 0.289
         assert result["behind"] is False
@@ -136,7 +136,7 @@ class TestComputeWindow:
         assert 0 < result["lit_pct"] < 100
 
     def test_wall_shadow_sun_from_left(self):
-        """Azimut négatif (soleil à gauche de la normale)."""
+        """Negative azimuth (sun to the left of the normal)."""
         result = solar_math.compute_window(h=45, As=150, An=180, W=2, Hw=1.5, e=0.5)
         # gamma = -30°
         assert result["behind"] is False
@@ -145,16 +145,16 @@ class TestComputeWindow:
         assert 0 < result["lit_pct"] < 100
 
     def test_zero_area(self):
-        """Fenêtre de taille nulle."""
+        """Zero-size window."""
         result = solar_math.compute_window(h=45, As=180, An=180, W=0, Hw=0, e=0.25)
         assert result["behind"] is False
         assert result["lit_pct"] == 0.0
         assert result["lit_area_m2"] == 0.0
 
     def test_negative_elevation_above_dip(self):
-        """Soleil juste sous l'horizon mais au-dessus du dip."""
+        """Sun just below the horizon but above the dip."""
         # altitude 500m + ground 1500m = 2000m -> dip ≈ 40'
-        # h = -0.5°, dip = 1.44° => h > -dip donc PAS behind
+        # h = -0.5°, dip = 1.44° => h > -dip so NOT behind
         result = solar_math.compute_window(
             h=-0.5,
             As=180,
@@ -168,7 +168,7 @@ class TestComputeWindow:
         assert result["behind"] is False
 
     def test_negative_elevation_below_dip(self):
-        """Soleil sous le dip horizon."""
+        """Sun below the horizon dip."""
         # h = -3°, dip ≈ 40' => h < -dip => behind
         result = solar_math.compute_window(
             h=-3,
@@ -183,7 +183,7 @@ class TestComputeWindow:
         assert result["behind"] is True
 
     def test_horizontal_sun_equator(self):
-        """Soleil à l'horizon (h=0)."""
+        """Sun at the horizon (h=0)."""
         result = solar_math.compute_window(
             h=0,
             As=180,
@@ -196,13 +196,13 @@ class TestComputeWindow:
         assert result["behind"] is True
 
     def test_compute_theta(self):
-        """Vérifie la présence et la plage de theta."""
+        """Check the presence and range of theta."""
         result = solar_math.compute_window(h=45, As=180, An=180, W=2, Hw=1.5, e=0)
         assert result["theta"] is not None
         assert 0 <= result["theta"] <= 90
 
     def test_total_altitude(self):
-        """Vérifie le calcul de l'altitude totale."""
+        """Check the total altitude computation."""
         result = solar_math.compute_window(
             h=45,
             As=180,
@@ -217,11 +217,11 @@ class TestComputeWindow:
         assert result["ground_altitude"] == 208
 
     def test_reveal_shadow_one_side_only(self):
-        """L'ombre d'embrasure latérale ne doit être que du côté du soleil, pas des deux côtés."""
+        """The lateral reveal shadow must only be on the sun side, not on both sides."""
         result = solar_math.compute_window(
             h=45,
             As=110,
-            An=180,  # gamma = -70°, soleil à gauche
+            An=180,  # gamma = -70°, sun on the left
             W=1.5,
             Hw=1.5,
             e=0.30,
@@ -229,12 +229,12 @@ class TestComputeWindow:
         assert result["behind"] is False
         assert result["gamma"] == -70.0
         assert result["d_lat"] > 0
-        # Avec le bug symétrique : 1.5 - 2*0.824 ≈ -0.15 → 0%
-        # Avec le correctif asymétrique : 1.5 - 0.824 = 0.676 → ~19% (d_vert ~0.877)
+        # With the symmetric bug: 1.5 - 2*0.824 ≈ -0.15 → 0%
+        # With the asymmetric fix: 1.5 - 0.824 = 0.676 → ~19% (d_vert ~0.877)
         assert result["lit_pct"] > 10
 
     def test_reveal_shadow_symmetry(self):
-        """Soleil à gauche vs soleil à droite : lit_pct doit être identique."""
+        """Sun on the left vs sun on the right: lit_pct must be identical."""
         left = solar_math.compute_window(
             h=45,
             As=120,
@@ -258,7 +258,7 @@ class TestComputeWindow:
 
 
 def _frontal_obstacle(distance, height):
-    """Construit un obstacle frontal équivalent à l'ancien mur-écran."""
+    """Build a frontal obstacle equivalent to the former screen wall."""
     return {
         "x1": -10000,
         "y1": distance,
@@ -271,7 +271,7 @@ def _frontal_obstacle(distance, height):
 
 class TestObstacles:
     def test_no_obstacles_full_sun(self):
-        """Aucun obstacle, plein soleil."""
+        """No obstacles, full sun."""
         result = solar_math.compute_window(
             h=45,
             As=180,
@@ -284,7 +284,7 @@ class TestObstacles:
         assert result["lit_pct"] == 100.0
 
     def test_frontal_blocks_all(self):
-        """Obstacle frontal qui bloque toute la fenêtre (équivalent screen_blocks_all)."""
+        """Frontal obstacle blocking the whole window (equivalent to screen_blocks_all)."""
         result = solar_math.compute_window(
             h=5,
             As=180,
@@ -298,7 +298,7 @@ class TestObstacles:
         assert result["lit_pct"] == 0.0
 
     def test_frontal_partial(self):
-        """Obstacle frontal partiel (équivalent screen_partial)."""
+        """Partial frontal obstacle (equivalent to screen_partial)."""
         result = solar_math.compute_window(
             h=30,
             As=180,
@@ -312,7 +312,7 @@ class TestObstacles:
         assert 0 < result["lit_pct"] < 100
 
     def test_frontal_visible(self):
-        """Obstacle frontal bas, soleil haut : ne bloque pas (équivalent screen_partial_visible)."""
+        """Low frontal obstacle, high sun: does not block (equivalent to screen_partial_visible)."""
         result = solar_math.compute_window(
             h=60,
             As=180,
@@ -326,7 +326,7 @@ class TestObstacles:
         assert result["lit_pct"] == 100.0
 
     def test_frontal_upper_part(self):
-        """Obstacle frontal bloque la partie haute (équivalent screen_blocks_upper_part)."""
+        """Frontal obstacle blocks the upper part (equivalent to screen_blocks_upper_part)."""
         result = solar_math.compute_window(
             h=30,
             As=180,
@@ -340,7 +340,7 @@ class TestObstacles:
         assert 0 < result["lit_pct"] < 100
 
     def test_lateral_wing_left_gamma_negative(self):
-        """Aile à gauche, soleil à gauche (γ < 0) : ombre partielle."""
+        """Wing on the left, sun on the left (γ < 0): partial shadow."""
         result = solar_math.compute_window(
             h=45,
             As=150,
@@ -363,7 +363,7 @@ class TestObstacles:
         assert 0 < result["lit_pct"] < 100
 
     def test_lateral_wing_left_gamma_positive(self):
-        """Aile à gauche, soleil à droite (γ > 0) : pas d'ombre."""
+        """Wing on the left, sun on the right (γ > 0): no shadow."""
         result = solar_math.compute_window(
             h=45,
             As=210,
@@ -386,7 +386,7 @@ class TestObstacles:
         assert result["lit_pct"] == 100.0
 
     def test_lateral_wing_right_gamma_positive(self):
-        """Aile à droite, soleil à droite (γ > 0) : ombre partielle."""
+        """Wing on the right, sun on the right (γ > 0): partial shadow."""
         result = solar_math.compute_window(
             h=45,
             As=210,
@@ -409,7 +409,8 @@ class TestObstacles:
         assert 0 < result["lit_pct"] < 100
 
     def test_obstacle_ui_format_keys(self):
-        """Un obstacle saisi via l'UI (ox1…) ne doit pas planter et donner le même résultat que le format canonique."""
+        """An obstacle entered via the UI (ox1…) must not crash and must give the
+        same result as the canonical format."""
         ui = {"ox1": -10, "oy1": 0, "oz1": 0, "ox2": 0.5, "oy2": 3, "oz2": 6}
         canonical = {"x1": -10, "y1": 0, "z1": 0, "x2": 0.5, "y2": 3, "z2": 6}
         result_ui = solar_math.compute_window(
@@ -434,7 +435,7 @@ class TestObstacles:
         assert 0 < result_ui["lit_pct"] < 100
 
     def test_zero_thickness_wing_blocks(self):
-        """Une aile d'épaisseur nulle (x1 == x2) doit quand même bloquer le soleil."""
+        """A zero-thickness wing (x1 == x2) must still block the sun."""
         no_obs = solar_math.compute_window(
             h=24.6,
             As=97.01,
@@ -466,11 +467,11 @@ class TestObstacles:
         assert result["lit_pct"] == 0.0
 
     def test_multiple_obstacles_combined(self):
-        """Mur frontal + aile latérale : ombres cumulées."""
+        """Frontal wall + lateral wing: cumulative shadows."""
         result = solar_math.compute_window(
             h=15,
             As=150,
-            An=180,  # gamma = -30, soleil bas à gauche
+            An=180,  # gamma = -30, low sun on the left
             W=2,
             Hw=1.5,
             e=0,
@@ -483,8 +484,8 @@ class TestObstacles:
         assert 0 < result["lit_pct"] < 100
 
     def test_obstacle_discretization_proportional(self):
-        """Vérifie que la grille s'adapte à la taille de la fenêtre."""
-        # Grande fenêtre : 4m × 3m → 400 × 300 points
+        """Check that the grid adapts to the window size."""
+        # Large window: 4m × 3m → 400 × 300 points
         result_big = solar_math.compute_window(
             h=45,
             As=180,
@@ -495,7 +496,7 @@ class TestObstacles:
             obstacles=[],
         )
         assert approx(result_big["lit_pct"]) == 100.0
-        # Petite fenêtre : doit aussi fonctionner
+        # Small window: must also work
         result_small = solar_math.compute_window(
             h=45,
             As=180,
@@ -509,8 +510,8 @@ class TestObstacles:
 
 
 class TestNormalizeObstacle:
-    """Régression : un obstacle déjà normalisé mais partiel ne doit pas
-    provoquer de KeyError dans _ray_box_intersect."""
+    """Regression: an already-normalized but partial obstacle must not
+    raise KeyError in _ray_box_intersect."""
 
     def test_partial_normalized_dict_is_completed(self):
         obs = solar_math._normalize_obstacle({"x1": 1.0, "y1": 2.0})
@@ -524,7 +525,7 @@ class TestNormalizeObstacle:
         }
 
     def test_partial_obstacle_usable_in_compute_window(self):
-        # {"x1":0,"y1":0} seul : sans durcissement, KeyError sur z1…
+        # {"x1":0,"y1":0} alone: without hardening, KeyError on z1…
         result = solar_math.compute_window(
             h=30,
             As=180,
@@ -552,7 +553,7 @@ class TestNormalizeObstacle:
 
 class TestReliefAngle:
     def test_relief_blocks_sun_below(self):
-        """Soleil sous l'angle de relief → behind."""
+        """Sun below the relief angle → behind."""
         result = solar_math.compute_window(
             h=2,
             As=180,
@@ -566,7 +567,7 @@ class TestReliefAngle:
         assert result["lit_pct"] == 0.0
 
     def test_relief_passes_sun_above(self):
-        """Soleil au-dessus de l'angle de relief → pas behind."""
+        """Sun above the relief angle → not behind."""
         result = solar_math.compute_window(
             h=10,
             As=180,
@@ -580,7 +581,7 @@ class TestReliefAngle:
         assert result["lit_pct"] > 0
 
     def test_relief_zero_no_effect(self):
-        """relief_angle=0 ne bloque pas (compatibilité ascendante)."""
+        """relief_angle=0 does not block (backward compatibility)."""
         result = solar_math.compute_window(
             h=0.5,
             As=180,
@@ -594,7 +595,7 @@ class TestReliefAngle:
         assert result["lit_pct"] > 0
 
     def test_relief_at_exact_boundary(self):
-        """h == relief_angle → pas behind (strictement inférieur requis)."""
+        """h == relief_angle → not behind (strictly less required)."""
         result = solar_math.compute_window(
             h=5,
             As=180,
@@ -607,9 +608,9 @@ class TestReliefAngle:
         assert result["behind"] is False
 
     def test_relief_combined_with_dip(self):
-        """relief_angle et dip horizon combinés."""
+        """relief_angle and horizon dip combined."""
         # altitude 2000m → dip ≈ 1.44°, relief_angle=3
-        # h=2 > dip(-1.44) MAIS h=2 < relief_angle(3) → behind
+        # h=2 > dip(-1.44) BUT h=2 < relief_angle(3) → behind
         result = solar_math.compute_window(
             h=2,
             As=180,
@@ -625,7 +626,7 @@ class TestReliefAngle:
         assert result["lit_pct"] == 0.0
 
     def test_relief_combined_with_azimuth_block(self):
-        """relief_angle ET azimut derrière."""
+        """relief_angle AND azimuth behind."""
         result = solar_math.compute_window(
             h=10,
             As=300,
@@ -638,7 +639,7 @@ class TestReliefAngle:
         assert result["behind"] is True  # azimuth block takes priority
 
     def test_relief_angle_in_result(self):
-        """Le relief_angle est présent dans le dict résultat."""
+        """relief_angle is present in the result dict."""
         result = solar_math.compute_window(
             h=45,
             As=180,
@@ -651,7 +652,7 @@ class TestReliefAngle:
         assert result["relief_angle"] == 3.0
 
     def test_default_relief_angle_zero(self):
-        """Le défaut de relief_angle dans compute_window est 0."""
+        """The relief_angle default in compute_window is 0."""
         result = solar_math.compute_window(
             h=0.5,
             As=180,
@@ -664,7 +665,7 @@ class TestReliefAngle:
         assert result["behind"] is False
 
     def test_relief_blocks_ignores_obstacles(self):
-        """Quand le relief bloque, les obstacles ne sont pas évalués (sortie précoce)."""
+        """When relief blocks, obstacles are not evaluated (early exit)."""
         result = solar_math.compute_window(
             h=3,
             As=180,
@@ -680,7 +681,7 @@ class TestReliefAngle:
         assert len(result["obstacles"]) == 1
 
     def test_obstacles_block_when_relief_does_not(self):
-        """Soleil au-dessus du relief mais obstacles présents → ombre partielle."""
+        """Sun above the relief but obstacles present → partial shadow."""
         result = solar_math.compute_window(
             h=10,
             As=180,
@@ -695,7 +696,7 @@ class TestReliefAngle:
         assert 0 < result["lit_pct"] < 100
 
     def test_relief_and_frontal_obstacle_both_pass(self):
-        """Ni le relief ni l'obstacle ne bloquent → plein soleil."""
+        """Neither relief nor the obstacle block → full sun."""
         result = solar_math.compute_window(
             h=60,
             As=180,

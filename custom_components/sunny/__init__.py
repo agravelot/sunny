@@ -1,4 +1,4 @@
-"""Intégration Sunny — capteurs d'ensoleillement pour piloter des stores."""
+"""Sunny integration — sunlight sensors to drive blinds."""
 
 import logging
 
@@ -17,7 +17,7 @@ PLATFORMS = ["sensor", "select", "switch", "number", "button"]
 async def async_remove_config_entry_device(
     hass: HomeAssistant, config_entry: ConfigEntry, device_entry: dr.DeviceEntry
 ) -> bool:
-    """Autorise la suppression des devices Sunny dépourvus d'entités (orphelins)."""
+    """Allow deleting Sunny devices that have no entities (orphans)."""
     ent_reg = er.async_get(hass)
     return not er.async_entries_for_device(ent_reg, device_entry.id, include_disabled_entities=True)
 
@@ -30,9 +30,9 @@ async def async_setup(hass: HomeAssistant, config: dict) -> bool:
 
 
 def _migrate_window_ids(options: dict) -> dict | None:
-    """Ajoute un champ 'id' stable aux fenêtres qui n'en ont pas encore.
+    """Add a stable 'id' field to windows that do not have one yet.
 
-    Retourne les nouvelles options si une migration a eu lieu, None sinon.
+    Return the new options if a migration took place, None otherwise.
     """
     windows = list(options.get("windows", []))
     migrated = False
@@ -41,8 +41,8 @@ def _migrate_window_ids(options: dict) -> dict | None:
         if "id" in win:
             continue
         win = dict(win)
-        # Repli legacy (fenêtre sans cover_entity ni name) : id positionnel.
-        # Conservé par prudence pour les configs très anciennes, pas supprimé.
+        # Legacy fallback (window without cover_entity or name): positional id.
+        # Kept for safety for very old configs, not removed.
         win["id"] = win.get("cover_entity") or win.get("name", f"fenetre_{idx}")
         windows[idx] = win
         migrated = True
@@ -56,9 +56,9 @@ def _migrate_window_ids(options: dict) -> dict | None:
 
 
 def _migrate_screen_to_obstacles(options: dict) -> dict | None:
-    """Convertit screen_distance > 0 en obstacle frontal.
+    """Convert screen_distance > 0 into a frontal obstacle.
 
-    Retourne les nouvelles options si une migration a eu lieu, None sinon.
+    Return the new options if a migration took place, None otherwise.
     """
     windows = list(options.get("windows", []))
     migrated = False
@@ -97,9 +97,9 @@ _OBSTACLE_KEY_MAP = {"ox1": "x1", "oy1": "y1", "oz1": "z1", "ox2": "x2", "oy2": 
 
 
 def _migrate_obstacle_keys(options: dict) -> dict | None:
-    """Convertit les clés d'obstacles ox1… → x1… (format canonique du moteur).
+    """Convert obstacle keys ox1… → x1… (engine's canonical format).
 
-    Retourne les nouvelles options si une migration a eu lieu, None sinon.
+    Return the new options if a migration took place, None otherwise.
     """
     windows = list(options.get("windows", []))
     migrated = False
@@ -128,8 +128,8 @@ def _migrate_obstacle_keys(options: dict) -> dict | None:
 
 
 async def async_setup_entry(hass: HomeAssistant, entry: ConfigEntry) -> bool:
-    # Les migrations s'enchaînent sur le même dictionnaire d'options pour
-    # n'écrire sur le disque (et notifier les listeners) qu'une seule fois.
+    # Migrations chain on the same options dictionary so the disk is written
+    # (and listeners notified) only once.
     options = dict(entry.options)
     migrations = (
         (_migrate_window_ids, "Migration des IDs de fenêtres"),
@@ -142,8 +142,8 @@ async def async_setup_entry(hass: HomeAssistant, entry: ConfigEntry) -> bool:
             _LOGGER.info("%s effectuée", message)
             options = new_options
 
-    # weather_entity/cloud_factor sont des données d'entry : les entries
-    # anciennes les portaient dans les options. On les déplace vers data.
+    # weather_entity/cloud_factor are entry data: older entries carried them
+    # in the options. They are moved to data.
     data = dict(entry.data)
     weather_migrated = False
     for key in (CONF_WEATHER_ENTITY, CONF_CLOUD_FACTOR):
@@ -159,7 +159,7 @@ async def async_setup_entry(hass: HomeAssistant, entry: ConfigEntry) -> bool:
     coordinator = SunnyCoordinator(hass, entry)
     await coordinator.async_config_entry_first_refresh()
 
-    # Stockage moderne : runtime_data est nettoyé par HA au déchargement.
+    # Modern storage: runtime_data is cleaned up by HA on unload.
     entry.runtime_data = coordinator
     await hass.config_entries.async_forward_entry_setups(entry, PLATFORMS)
 

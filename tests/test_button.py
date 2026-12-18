@@ -1,4 +1,4 @@
-"""Tests unitaires pour le bouton de réinitialisation des bornes."""
+"""Unit tests for the bounds-reset button."""
 
 import sys
 from pathlib import Path
@@ -38,8 +38,8 @@ class _MockCoordinatorEntity:
 
 
 class _MockDataUpdateCoordinator:
-    # SunnyCoordinator hérite de DataUpdateCoordinator[dict[str, Any]] :
-    # le mock doit supporter la souscription.
+    # SunnyCoordinator inherits from DataUpdateCoordinator[dict[str, Any]]:
+    # the mock must support subscription.
     __class_getitem__ = classmethod(lambda cls, item: cls)
 
     def __init__(self, *args, **kwargs):

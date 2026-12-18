@@ -1,24 +1,24 @@
-# Bornes min/max de position par store — Plan d'implémentation
+# Min/max position bounds per blind — Implementation Plan
 
 > **For agentic workers:** REQUIRED SUB-SKILL: Use superpowers:subagent-driven-development (recommended) or superpowers:executing-plans to implement this plan task-by-task. Steps use checkbox (`- [ ]`) syntax for tracking.
 
-**Goal:** Ajouter deux entités number par store (Position min / Position max) et un bouton de réinitialisation, avec clamping de la position désirée dans le coordinator.
+**Goal:** Add two number entities per blind (Position min / Position max) and a reset button, with clamping of the desired position in the coordinator.
 
-**Architecture:** Deux nouvelles plateformes HA natives (`number`, `button`) créent des entités par store. Les valeurs sont persistées dans `entry.options.windows[N]` (même pattern que le `select` stratégie). Le coordinator clamp `desired_position` entre les bornes configurées.
+**Architecture:** Two new native HA platforms (`number`, `button`) create entities per blind. The values are persisted in `entry.options.windows[N]` (same pattern as the strategy `select`). The coordinator clamps `desired_position` between the configured bounds.
 
 **Tech Stack:** Python 3, Home Assistant (number, button, RestoreEntity, CoordinatorEntity), voluptuous
 
 ## Global Constraints
 
-- Code, commentaires, UI en **français**
-- Tests sans imports Home Assistant (mock complet comme `test_switch.py`)
+- Code, comments, UI in **French**
+- Tests without Home Assistant imports (full mock like `test_switch.py`)
 - unique_id format : `{entry_id}_{window_id}_{window_name}_{suffix}`
-- Persistance via `entry.options` + `async_update_entry` (même pattern que `select.py`)
-- Bornes : min=0, max=100, pas=1, mode=BOX
+- Persistence via `entry.options` + `async_update_entry` (same pattern as `select.py`)
+- Bounds: min=0, max=100, step=1, mode=BOX
 
 ---
 
-### Task 1: Ajouter les constantes (`const.py`)
+### Task 1: Add the constants (`const.py`)
 
 **Files:**
 - Modify: `custom_components/sunny/const.py`
@@ -26,21 +26,21 @@
 **Interfaces:**
 - Produces: `CONF_MIN_POSITION = "min_position"`, `CONF_MAX_POSITION = "max_position"`, `DEFAULT_MIN_POSITION = 0`, `DEFAULT_MAX_POSITION = 100`
 
-- [ ] **Step 1: Ajouter les constantes**
+- [ ] **Step 1: Add the constants**
 
 ```python
 DEFAULT_MIN_POSITION = 0
 DEFAULT_MAX_POSITION = 100
 ```
 
-Ajouter après `DEFAULT_LIT_THRESHOLD` (ligne 66):
+Add after `DEFAULT_LIT_THRESHOLD` (line 66):
 
 ```python
 CONF_MIN_POSITION = "min_position"
 CONF_MAX_POSITION = "max_position"
 ```
 
-Ajouter après `CONF_TARGET_ILLUMINATION` (ligne 37-38):
+Add after `CONF_TARGET_ILLUMINATION` (line 37-38):
 
 ```python
 DEFAULT_MIN_POSITION = 0
@@ -56,18 +56,18 @@ git commit -m "add min/max position constants"
 
 ---
 
-### Task 2: Clamping dans le coordinator (`coordinator.py`)
+### Task 2: Clamping in the coordinator (`coordinator.py`)
 
 **Files:**
 - Modify: `custom_components/sunny/coordinator.py`
 
 **Interfaces:**
 - Consumes: `CONF_MIN_POSITION`, `CONF_MAX_POSITION` from const.py
-- Produces: `desired_position` dans `data` est maintenant clampé entre min/max
+- Produces: `desired_position` in `data` is now clamped between min/max
 
-- [ ] **Step 1: Ajouter l'import des constantes**
+- [ ] **Step 1: Add the constants import**
 
-Dans le bloc d'imports existant (ligne 11-28), ajouter:
+In the existing import block (lines 11-28), add:
 
 ```python
     CONF_MIN_POSITION,
@@ -76,9 +76,9 @@ Dans le bloc d'imports existant (ligne 11-28), ajouter:
     DEFAULT_MAX_POSITION,
 ```
 
-- [ ] **Step 2: Ajouter le clamping**
+- [ ] **Step 2: Add the clamping**
 
-Après la ligne `data["desired_position"] = strategy.compute_position(data)` (ligne 233), ajouter :
+After the line `data["desired_position"] = strategy.compute_position(data)` (line 233), add:
 
 ```python
             data["desired_position"] = strategy.compute_position(data)
@@ -96,19 +96,19 @@ git commit -m "clamp desired_position between min/max bounds"
 
 ---
 
-### Task 3: Créer la plateforme `number` (`number.py`)
+### Task 3: Create the `number` platform (`number.py`)
 
 **Files:**
 - Create: `custom_components/sunny/number.py`
 
 **Interfaces:**
 - Consumes: `CONF_MIN_POSITION`, `CONF_MAX_POSITION`, `DEFAULT_MIN_POSITION`, `DEFAULT_MAX_POSITION`, `DOMAIN` from const.py; `SunnyCoordinator` from coordinator.py; `fallback_device_info`, `resolve_cover_device` from sensor.py
-- Produces: `async_setup_entry` pour le platform setup; classes `SunnyMinPositionNumber`, `SunnyMaxPositionNumber`
+- Produces: `async_setup_entry` for the platform setup; classes `SunnyMinPositionNumber`, `SunnyMaxPositionNumber`
 
-- [ ] **Step 1: Créer le fichier complet**
+- [ ] **Step 1: Create the complete file**
 
 ```python
-"""Plateforme number pour les bornes min/max de position."""
+"""Number platform for the min/max position bounds."""
 
 from homeassistant.components.number import (
     NumberEntity,
@@ -185,7 +185,7 @@ async def async_setup_entry(
 
 
 class SunnyBasePositionNumber(CoordinatorEntity, NumberEntity, RestoreEntity):
-    """Classe de base pour les entités number de bornes."""
+    """Base class for the position bound number entities."""
 
     _attr_has_entity_name = True
     _attr_native_min_value = 0
@@ -252,7 +252,7 @@ class SunnyBasePositionNumber(CoordinatorEntity, NumberEntity, RestoreEntity):
 
 
 class SunnyMinPositionNumber(SunnyBasePositionNumber):
-    """Entité number pour la position minimale désirée."""
+    """Number entity for the minimum desired position."""
 
     _attr_icon = "mdi:arrow-collapse-down"
 
@@ -275,7 +275,7 @@ class SunnyMinPositionNumber(SunnyBasePositionNumber):
 
 
 class SunnyMaxPositionNumber(SunnyBasePositionNumber):
-    """Entité number pour la position maximale désirée."""
+    """Number entity for the maximum desired position."""
 
     _attr_icon = "mdi:arrow-collapse-up"
 
@@ -306,7 +306,7 @@ git commit -m "add number platform for min/max position bounds"
 
 ---
 
-### Task 4: Créer la plateforme `button` (`button.py`)
+### Task 4: Create the `button` platform (`button.py`)
 
 **Files:**
 - Create: `custom_components/sunny/button.py`
@@ -315,10 +315,10 @@ git commit -m "add number platform for min/max position bounds"
 - Consumes: `DOMAIN` from const.py; `SunnyCoordinator` from coordinator.py; `fallback_device_info`, `resolve_cover_device` from sensor.py
 - Produces: `async_setup_entry`; class `SunnyResetBoundsButton`
 
-- [ ] **Step 1: Créer le fichier complet**
+- [ ] **Step 1: Create the complete file**
 
 ```python
-"""Plateforme button pour réinitialiser les bornes de position."""
+"""Button platform for resetting the position bounds."""
 
 from homeassistant.components.button import ButtonEntity
 from homeassistant.config_entries import ConfigEntry
@@ -386,7 +386,7 @@ async def async_setup_entry(
 
 
 class SunnyResetBoundsButton(CoordinatorEntity, ButtonEntity):
-    """Bouton pour réinitialiser les bornes min/max à 0/100."""
+    """Button for resetting the min/max bounds to 0/100."""
 
     _attr_has_entity_name = True
     _attr_icon = "mdi:restore"
@@ -434,27 +434,27 @@ git commit -m "add button platform for resetting position bounds"
 
 ---
 
-### Task 5: Mettre à jour les plateformes et le cleanup
+### Task 5: Update the platforms and the cleanup
 
 **Files:**
 - Modify: `custom_components/sunny/__init__.py`
 - Modify: `custom_components/sunny/config_flow.py`
 
 **Interfaces:**
-- Consumes: plateformes `number`, `button` existent désormais
-- Produces: `PLATFORMS` inclut `number` et `button` ; `_cleanup_window_entities` nettoie les entités number/button
+- Consumes: platforms `number`, `button` now exist
+- Produces: `PLATFORMS` includes `number` and `button`; `_cleanup_window_entities` cleans up the number/button entities
 
-- [ ] **Step 1: Ajouter les plateformes dans `__init__.py`**
+- [ ] **Step 1: Add the platforms in `__init__.py`**
 
-Remplacer la ligne 12:
+Replace line 12:
 
 ```python
 PLATFORMS = ["sensor", "select", "switch", "number", "button"]
 ```
 
-- [ ] **Step 2: Ajouter les domaines dans `_cleanup_window_entities` (`config_flow.py`)**
+- [ ] **Step 2: Add the domains in `_cleanup_window_entities` (`config_flow.py`)**
 
-Dans la boucle `for domain, suffix in [...]` (lignes 207-213), ajouter:
+In the `for domain, suffix in [...]` loop (lines 207-213), add:
 
 ```python
         ("number", "min_position"),
@@ -471,19 +471,19 @@ git commit -m "register number and button platforms, add cleanup"
 
 ---
 
-### Task 6: Tests pour la plateforme `number` (`tests/test_number.py`)
+### Task 6: Tests for the `number` platform (`tests/test_number.py`)
 
 **Files:**
 - Create: `tests/test_number.py`
 
 **Interfaces:**
 - Consumes: `sunny.number` module (SunnyMinPositionNumber, SunnyMaxPositionNumber)
-- Produces: Tests unitaires pour les entités number
+- Produces: Unit tests for the number entities
 
-- [ ] **Step 1: Créer le fichier de test**
+- [ ] **Step 1: Create the test file**
 
 ```python
-"""Tests unitaires pour les entités number de bornes min/max."""
+"""Unit tests for the min/max position bound number entities."""
 
 import sys
 from pathlib import Path
@@ -496,7 +496,7 @@ sys.path.insert(0, str(SRC))
 
 
 # ---------------------------------------------------------------------------
-# Mocks des modules Home Assistant
+# Home Assistant module mocks
 # ---------------------------------------------------------------------------
 
 class _MockRestoreEntity:
@@ -757,13 +757,13 @@ class TestSunnyMaxPositionNumber:
         mock_coordinator.async_request_refresh.assert_called_once()
 ```
 
-- [ ] **Step 2: Lancer les tests pour vérifier qu'ils passent**
+- [ ] **Step 2: Run the tests to verify that they pass**
 
 ```bash
 python3 -m pytest tests/test_number.py -v
 ```
 
-Expected: 9 tests passent
+Expected: 9 tests pass
 
 - [ ] **Step 3: Commit**
 
@@ -774,19 +774,19 @@ git commit -m "add number platform tests"
 
 ---
 
-### Task 7: Tests pour la plateforme `button` (`tests/test_button.py`)
+### Task 7: Tests for the `button` platform (`tests/test_button.py`)
 
 **Files:**
 - Create: `tests/test_button.py`
 
 **Interfaces:**
 - Consumes: `sunny.button` module (SunnyResetBoundsButton)
-- Produces: Tests unitaires pour l'entité button
+- Produces: Unit tests for the button entity
 
-- [ ] **Step 1: Créer le fichier de test**
+- [ ] **Step 1: Create the test file**
 
 ```python
-"""Tests unitaires pour le bouton de réinitialisation des bornes."""
+"""Unit tests for the bounds reset button."""
 
 import sys
 from pathlib import Path
@@ -998,13 +998,13 @@ class TestSunnyResetBoundsButton:
         assert args[1]["options"]["windows"] == []
 ```
 
-- [ ] **Step 2: Lancer les tests pour vérifier qu'ils passent**
+- [ ] **Step 2: Run the tests to verify that they pass**
 
 ```bash
 python3 -m pytest tests/test_button.py -v
 ```
 
-Expected: 4 tests passent
+Expected: 4 tests pass
 
 - [ ] **Step 3: Commit**
 
@@ -1015,19 +1015,19 @@ git commit -m "add button platform tests"
 
 ---
 
-### Task 8: Vérification finale — tous les tests
+### Task 8: Final verification — all tests
 
-**Files:** (aucun)
+**Files:** (none)
 
-- [ ] **Step 1: Lancer tous les tests**
+- [ ] **Step 1: Run all tests**
 
 ```bash
 python3 -m pytest tests/ -v
 ```
 
-Expected: 88 + 9 + 4 = 101 tests passent
+Expected: 88 + 9 + 4 = 101 tests pass
 
-- [ ] **Step 2: Vérifier qu'aucun fichier importé ne manque**
+- [ ] **Step 2: Verify that no imported file is missing**
 
 ```bash
 python3 -c "
@@ -1041,6 +1041,6 @@ print('All imports OK')
 
 Expected: `All imports OK`
 
-- [ ] **Step 3: Commit final (si nécessaire)**
+- [ ] **Step 3: Final commit (if necessary)**
 
-Si tout est OK, aucun commit supplémentaire nécessaire.
+If everything is OK, no additional commit is necessary.
