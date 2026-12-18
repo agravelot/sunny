@@ -1,4 +1,4 @@
-"""Configuration UI pour l'intégration Sunny."""
+"""UI configuration for the Sunny integration."""
 
 from copy import deepcopy
 from typing import Any
@@ -99,10 +99,10 @@ def _get_cover_friendly_name(hass: HomeAssistant, cover_entity_id: str) -> str:
 
 
 def _normalize_window_name(name: str) -> str:
-    """Normalise un nom de fenêtre pour la comparaison (casse, espaces).
+    """Normalize a window name for comparison (case, spaces).
 
-    Deux noms qui ne diffèrent que par la casse ou les espaces produiraient
-    des entrées coordinator en collision (clés dupliquées).
+    Two names differing only by case or spaces would produce
+    colliding coordinator entries (duplicate keys).
     """
     return str(name).strip().casefold()
 
@@ -126,10 +126,10 @@ def _is_cover_entity_duplicate(
     cover_entity: str,
     exclude_idx: int | None = None,
 ) -> bool:
-    """Deux fenêtres ne peuvent pas piloter le même store.
+    """Two windows cannot control the same blind.
 
-    Le coordinateur indexe les fenêtres par cover_entity (cf. _window_key) :
-    un doublon écrase silencieusement les données de l'autre fenêtre.
+    The coordinator indexes windows by cover_entity (cf. _window_key):
+    a duplicate silently overwrites the other window's data.
     """
     if not cover_entity:
         return False
@@ -143,7 +143,7 @@ def _is_cover_entity_duplicate(
 
 
 def _validate_lux_thresholds(values: dict) -> dict:
-    """Valide que lux_high > lux_low si les deux sont définis."""
+    """Validate that lux_high > lux_low if both are defined."""
     high = values.get(CONF_LUX_HIGH)
     low = values.get(CONF_LUX_LOW)
     if high is not None and low is not None and high <= low:
@@ -287,7 +287,7 @@ def _cleanup_window_entities(
     window_name: str,
     window_id: str,
 ) -> None:
-    """Supprime les entités et le device fallback associés à une fenêtre."""
+    """Remove the entities and fallback device associated with a window."""
     ent_reg = er.async_get(hass)
     dev_reg = dr.async_get(hass)
 
@@ -314,7 +314,7 @@ def _cleanup_window_entities(
 
 
 class SunnyConfigFlow(config_entries.ConfigFlow, domain=DOMAIN):
-    """Config flow pour Sunny — sélection météo puis ajout de fenêtres."""
+    """Config flow for Sunny — weather selection then window addition."""
 
     VERSION = 1
 
@@ -344,8 +344,8 @@ class SunnyConfigFlow(config_entries.ConfigFlow, domain=DOMAIN):
             try:
                 user_input = _validate_lux_thresholds(user_input)
             except vol.Invalid:
-                # Signale le champ réellement fautif : lux_low > lux_high
-                # pointe lux_low, sinon lux_high.
+                # Point at the actually faulty field: lux_low > lux_high
+                # points at lux_low, otherwise lux_high.
                 if user_input.get(CONF_LUX_LOW, 0) > user_input.get(CONF_LUX_HIGH, 0):
                     errors[CONF_LUX_LOW] = "lux_threshold_invalid"
                 else:
@@ -414,20 +414,20 @@ class SunnyConfigFlow(config_entries.ConfigFlow, domain=DOMAIN):
 
 
 class SunnyOptionsFlow(OptionsFlowWithReload):
-    """Options flow — éditer/ajouter/supprimer des fenêtres.
+    """Options flow — edit/add/remove windows.
 
-    Le rechargement de l'entry est déclenché par Home Assistant à la fin du
-    flow (OptionsFlowWithReload). Les écritures d'options hors flow — number,
-    select, button — ne doivent PAS recharger : elles mettent à jour la valeur
-    en place puis rafraîchissent le coordinateur.
+    The entry reload is triggered by Home Assistant at the end of the
+    flow (OptionsFlowWithReload). Option writes outside the flow — number,
+    select, button — must NOT reload: they update the value in
+    place then refresh the coordinator.
     """
 
     def __init__(self, config_entry: config_entries.ConfigEntry) -> None:
         self.entry = config_entry
-        # deepcopy : le flow mute la liste 'windows' et ses dicts imbriqués
-        # (ajout/édition/suppression). Une copie superficielle partagerait ces
-        # objets avec entry.options → HA ne détecte aucun changement
-        # (entry.options == new_options) et n'écrit rien sur le disque.
+        # deepcopy: the flow mutates the 'windows' list and its nested dicts
+        # (add/edit/remove). A shallow copy would share these
+        # objects with entry.options → HA detects no change
+        # (entry.options == new_options) and writes nothing to disk.
         self.data: dict[str, Any] = deepcopy(dict(config_entry.options))
         if CONF_WINDOWS not in self.data:
             self.data[CONF_WINDOWS] = []
@@ -495,9 +495,9 @@ class SunnyOptionsFlow(OptionsFlowWithReload):
         return self.async_show_form(step_id="init", data_schema=schema)
 
     async def async_step_edit_window(self, user_input: dict[str, Any] | None = None):
-        # L'index de fenêtre peut être périmé (fenêtre supprimée entre deux
-        # étapes du flow) : on abandonne l'édition plutôt que de réinventer
-        # une fenêtre supprimée ou de planter sur un index hors limites.
+        # The window index may be stale (window removed between two
+        # flow steps): abort the edit rather than reinvent
+        # a removed window or crash on an out-of-range index.
         if self._editing is None or not (0 <= self._editing < len(self.data[CONF_WINDOWS])):
             self._editing = None
             return await self.async_step_init()
@@ -509,8 +509,8 @@ class SunnyOptionsFlow(OptionsFlowWithReload):
             try:
                 user_input = _validate_lux_thresholds(user_input)
             except vol.Invalid:
-                # Signale le champ réellement fautif : lux_low > lux_high
-                # pointe lux_low, sinon lux_high.
+                # Point at the actually faulty field: lux_low > lux_high
+                # points at lux_low, otherwise lux_high.
                 if user_input.get(CONF_LUX_LOW, 0) > user_input.get(CONF_LUX_HIGH, 0):
                     errors[CONF_LUX_LOW] = "lux_threshold_invalid"
                 else:
@@ -533,18 +533,18 @@ class SunnyOptionsFlow(OptionsFlowWithReload):
                     errors=errors,
                 )
 
-            # Fusionne avec l'existant : le formulaire n'expose pas 'obstacles'
-            # ni 'id' — un remplacement intégral les effacerait définitivement.
+            # Merge with the existing one: the form does not expose 'obstacles'
+            # nor 'id' — a full replacement would erase them permanently.
             old_win = self.data[CONF_WINDOWS][self._editing]
             current = dict(old_win)
             current.update(user_input)
             self.data[CONF_WINDOWS][self._editing] = current
 
-            # Les unique_id embarquent window_name brut (cf. AGENTS.md). Après
-            # renommage, les entités de l'ancien nom deviennent orphelines :
-            # on les supprime, le rechargement les recrée sous le nouveau nom.
-            # Comparaison brute : même un changement de casse modifie
-            # l'unique_id et laisserait des entités orphelines.
+            # The unique_id embeds the raw window_name (cf. AGENTS.md). After
+            # a rename, the entities of the old name become orphans:
+            # they are removed, the reload recreates them under the new name.
+            # Raw comparison: even a case change modifies
+            # the unique_id and would leave orphan entities.
             if name != old_win.get(CONF_WINDOW_NAME, ""):
                 _cleanup_window_entities(
                     self.hass,
@@ -573,8 +573,8 @@ class SunnyOptionsFlow(OptionsFlowWithReload):
             try:
                 user_input = _validate_lux_thresholds(user_input)
             except vol.Invalid:
-                # Signale le champ réellement fautif : lux_low > lux_high
-                # pointe lux_low, sinon lux_high.
+                # Point at the actually faulty field: lux_low > lux_high
+                # points at lux_low, otherwise lux_high.
                 if user_input.get(CONF_LUX_LOW, 0) > user_input.get(CONF_LUX_HIGH, 0):
                     errors[CONF_LUX_LOW] = "lux_threshold_invalid"
                 else:
@@ -606,11 +606,11 @@ class SunnyOptionsFlow(OptionsFlowWithReload):
 
     async def async_step_weather(self, user_input: dict[str, Any] | None = None):
         if user_input is not None:
-            # weather_entity/cloud_factor sont des données d'entry :
-            # async_create_entry n'écrit que les options, on écrit donc
-            # directement entry.data. OptionsFlowWithReload ne recharge que
-            # si les options changent → rafraîchissement explicite du
-            # coordinateur.
+            # weather_entity/cloud_factor are entry data:
+            # async_create_entry only writes the options, so we write
+            # directly to entry.data. OptionsFlowWithReload reloads only
+            # if the options change → explicit refresh of the
+            # coordinator.
             self.hass.config_entries.async_update_entry(
                 self.entry,
                 data={
@@ -619,9 +619,9 @@ class SunnyOptionsFlow(OptionsFlowWithReload):
                     CONF_CLOUD_FACTOR: user_input.get(CONF_CLOUD_FACTOR, DEFAULT_CLOUD_FACTOR),
                 },
             )
-            # L'entry peut ne pas être chargée (setup en échec) : runtime_data
-            # n'existe alors pas encore et la lecture lèverait AttributeError
-            # après avoir déjà persisté le changement.
+            # The entry may not be loaded (failed setup): runtime_data
+            # does not exist yet and reading it would raise AttributeError
+            # after already persisting the change.
             coordinator = getattr(self.entry, "runtime_data", None)
             if coordinator is not None:
                 await coordinator.async_request_refresh()
@@ -678,7 +678,7 @@ class SunnyOptionsFlow(OptionsFlowWithReload):
         )
 
     async def async_step_obstacles(self, user_input: dict[str, Any] | None = None):
-        """Liste des obstacles d'une fenêtre avec actions ajouter/modifier/supprimer."""
+        """List of a window's obstacles with add/edit/delete actions."""
         if user_input is not None:
             action = user_input.get("action")
             if action == "add":
@@ -686,7 +686,7 @@ class SunnyOptionsFlow(OptionsFlowWithReload):
             elif action == "back":
                 return await self.async_step_init()
             elif action is not None:
-                # "edit_N" ou "delete_N"
+                # "edit_N" or "delete_N"
                 parts = action.split("_", 1)
                 if len(parts) == 2:
                     idx = int(parts[1])
@@ -732,7 +732,7 @@ class SunnyOptionsFlow(OptionsFlowWithReload):
         return self.async_show_form(step_id="obstacles", data_schema=schema)
 
     async def async_step_add_obstacle(self, user_input: dict[str, Any] | None = None):
-        """Formulaire d'ajout d'un obstacle."""
+        """Obstacle addition form."""
         if user_input is not None:
             windows = self.data.get(CONF_WINDOWS, [])
             if self._editing is not None and self._editing < len(windows):
@@ -759,7 +759,7 @@ class SunnyOptionsFlow(OptionsFlowWithReload):
         )
 
     async def async_step_edit_obstacle(self, user_input: dict[str, Any] | None = None):
-        """Formulaire d'édition d'un obstacle existant."""
+        """Obstacle editing form for an existing obstacle."""
         if user_input is not None:
             windows = self.data.get(CONF_WINDOWS, [])
             if self._editing is not None and self._editing < len(windows):

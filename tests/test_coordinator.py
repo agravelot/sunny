@@ -1,4 +1,4 @@
-"""Tests unitaires pour _resolve_lux_sensors et _compute_lux_target_position du coordinateur."""
+"""Unit tests for the coordinator's _resolve_lux_sensors and _compute_lux_target_position."""
 
 import sys
 from datetime import UTC, datetime, timedelta, timezone
@@ -12,13 +12,13 @@ sys.path.insert(0, str(SRC.parent))
 
 
 # ---------------------------------------------------------------------------
-# Mocks des modules Home Assistant
+# Mocks of the Home Assistant modules
 # ---------------------------------------------------------------------------
 
 
 class _MockDataUpdateCoordinator:
-    # SunnyCoordinator hérite de DataUpdateCoordinator[dict[str, Any]] :
-    # le mock doit supporter la souscription.
+    # SunnyCoordinator inherits from DataUpdateCoordinator[dict[str, Any]]:
+    # the mock must support subscription.
     __class_getitem__ = classmethod(lambda cls, item: cls)
 
     def __init__(self, *args, **kwargs):
@@ -42,7 +42,7 @@ def _setup_ha_mocks():
     ha_update = MagicMock()
     ha_update.CoordinatorEntity = _MockCoordinatorEntity
     ha_update.DataUpdateCoordinator = _MockDataUpdateCoordinator
-    # Vrai type d'exception : un MagicMock ne peut pas être élevé.
+    # Real exception type: a MagicMock cannot be raised.
     ha_update.UpdateFailed = type("UpdateFailed", (Exception,), {})
 
     ha_entity_registry = MagicMock()
@@ -84,7 +84,7 @@ import sunny.coordinator as coordinator_module
 def _make_mock_entity(
     entity_id, domain, area_id, device_class, original_device_class, disabled, device_id=None
 ):
-    """Crée un mock EntityEntry."""
+    """Create a mock EntityEntry."""
     entity = MagicMock()
     entity.entity_id = entity_id
     entity.domain = domain
@@ -97,7 +97,7 @@ def _make_mock_entity(
 
 
 def _mock_entity_registry(entities):
-    """Crée un mock d'entity_registry avec une liste d'entités."""
+    """Create an entity_registry mock with a list of entities."""
     ent_reg = MagicMock()
     ent_reg.entities = {e.entity_id: e for e in entities}
     return ent_reg
@@ -111,7 +111,7 @@ def mock_hass():
 
 @pytest.fixture
 def coordinator_instance(mock_hass):
-    """Crée une instance de SunnyCoordinator avec un mock hass."""
+    """Create a SunnyCoordinator instance with a mock hass."""
     entry = MagicMock()
     entry.entry_id = "test_entry"
     entry.options = {}
@@ -127,16 +127,16 @@ def coordinator_instance(mock_hass):
 
 
 class TestNoPolling:
-    """Le coordinateur ne doit plus poller : refresh uniquement via service."""
+    """The coordinator must no longer poll: refresh only via service."""
 
     def test_update_interval_is_none(self, coordinator_instance):
-        # getattr : la classe de base mockée dépend du fichier de test
-        # qui importe sunny en premier (certains mocks ignorent les kwargs).
+        # getattr: the mocked base class depends on the test file
+        # that imports sunny first (some mocks ignore kwargs).
         assert getattr(coordinator_instance, "update_interval", None) is None
 
 
 class TestResolveLuxSensors:
-    """Tests pour _resolve_lux_sensors."""
+    """Tests for _resolve_lux_sensors."""
 
     def test_explicit_lux_sensors_returns_them(self, coordinator_instance, mock_hass):
         win = {"lux_sensors": ["sensor.lux_a", "sensor.lux_b"]}
@@ -367,7 +367,7 @@ class TestResolveLuxSensors:
 
 
 def _make_mock_state(state_value, last_changed, last_updated, attributes=None):
-    """Crée un mock State."""
+    """Create a mock State."""
     st = MagicMock()
     st.state = state_value
     st.last_changed = last_changed
@@ -377,7 +377,7 @@ def _make_mock_state(state_value, last_changed, last_updated, attributes=None):
 
 
 class TestComputeLuxTargetStale:
-    """Tests pour la détection stale dans _compute_lux_target_position."""
+    """Tests for stale detection in _compute_lux_target_position."""
 
     NOW = datetime(2026, 7, 25, 18, 40, 0, tzinfo=UTC)
 
@@ -413,7 +413,7 @@ class TestComputeLuxTargetStale:
             mock_dt.timezone = timezone
             mock_dt.timedelta = timedelta
             result = coordinator_instance._compute_lux_target_position(win, strategy, "cover.test")
-        assert result == 41  # lux=0 < 3000 → ouvert: 31 + 10 = 41
+        assert result == 41  # lux=0 < 3000 → open: 31 + 10 = 41
 
     def test_sensor_stale_when_cover_moved_under_60s_ago(self, coordinator_instance, mock_hass):
         cover_last_changed = self.NOW - timedelta(seconds=30)
@@ -448,7 +448,7 @@ class TestComputeLuxTargetStale:
             mock_dt.timedelta = timedelta
             result = coordinator_instance._compute_lux_target_position(win, strategy, "cover.test")
 
-        assert result == 31  # stale → position inchangée
+        assert result == 31  # stale → position unchanged
 
     def test_sensor_stale_at_exactly_60s_boundary(self, coordinator_instance, mock_hass):
         cover_last_changed = self.NOW - timedelta(seconds=60)
@@ -483,21 +483,21 @@ class TestComputeLuxTargetStale:
             mock_dt.timedelta = timedelta
             result = coordinator_instance._compute_lux_target_position(win, strategy, "cover.test")
 
-        assert result == 41  # 60s exact → pas stale → ouvert: 31 + 10 = 41
+        assert result == 41  # exactly 60s → not stale → open: 31 + 10 = 41
 
 
 # ---------------------------------------------------------------------------
-# Tests _compute_lux_target_position — snapshot stable pendant le mouvement
+# Tests _compute_lux_target_position — stable snapshot during movement
 # ---------------------------------------------------------------------------
 
 
 class TestComputeLuxTargetPreviousDesired:
-    """Régression : fallback sur la position désirée précédente.
+    """Regression: fall back to the previous desired position.
 
-    lux_target calcule la position à partir de la position courante du
-    volet. Si un rafraîchissement tombe pendant le mouvement (ou la grâce
-    de 60s), le snapshot `desired_position` stocké ne correspond plus à la
-    position d'arrêt et le switch désactive le pilotage auto à tort.
+    lux_target computes the position from the current blind position. If a
+    refresh happens during movement (or the 60s grace period), the stored
+    `desired_position` snapshot no longer matches the stopping position and
+    the switch wrongly disables auto control.
     """
 
     NOW = datetime(2026, 7, 25, 18, 40, 0, tzinfo=UTC)
@@ -552,7 +552,7 @@ class TestComputeLuxTargetPreviousDesired:
 
         result = self._compute(coordinator_instance, self._win(["sensor.lux_salon"]), strategy)
 
-        assert result == 90  # stale → conserve la position désirée précédente
+        assert result == 90  # stale → keep the previous desired position
 
     def test_stale_without_previous_data_returns_current_position(
         self, coordinator_instance, mock_hass
@@ -564,10 +564,10 @@ class TestComputeLuxTargetPreviousDesired:
 
         result = self._compute(coordinator_instance, self._win(["sensor.lux_salon"]), strategy)
 
-        assert result == 31  # pas de snapshot précédent → repli sur la position courante
+        assert result == 31  # no previous snapshot → fall back to the current position
 
     def test_cover_moving_returns_previous_desired(self, coordinator_instance, mock_hass):
-        """Volet en mouvement : la position instantanée n'est pas fiable."""
+        """Blind moving: the instantaneous position is not reliable."""
         sensor_last_updated = self.NOW - timedelta(hours=4)
         sensor_state = _make_mock_state(
             "0",
@@ -582,7 +582,7 @@ class TestComputeLuxTargetPreviousDesired:
 
         result = self._compute(coordinator_instance, self._win(["sensor.lux_salon"]), strategy)
 
-        assert result == 90  # volet en mouvement → conserve le snapshot précédent
+        assert result == 90  # blind moving → keep the previous snapshot
 
     def test_no_sensors_returns_previous_desired(self, coordinator_instance, mock_hass):
         cover_last_changed = self.NOW - timedelta(hours=2)
@@ -602,14 +602,14 @@ class TestComputeLuxTargetPreviousDesired:
 
 
 class TestMergeSensorGroups:
-    """Tests pour le regroupement par capteurs résolus partagés."""
+    """Tests for grouping by shared resolved sensors."""
 
     def test_no_intersection_separate(self):
         resolved = {"Grand": {"s1"}, "Cuisine": {"s2"}}
         assert coordinator_module._merge_sensor_groups(resolved) == [["Grand"], ["Cuisine"]]
 
     def test_shared_sensor_merged(self):
-        """Salon (area) + cuisine (manuelle) résolvent la même entité → même groupe."""
+        """Salon (area) + kitchen (manual) resolve the same entity → same group."""
         resolved = {"Grand": {"sensor.salon_lux"}, "Cuisine": {"sensor.salon_lux"}}
         assert coordinator_module._merge_sensor_groups(resolved) == [["Grand", "Cuisine"]]
 
@@ -629,7 +629,7 @@ class TestMergeSensorGroups:
 
 
 class TestResolveLuxContext:
-    """Tests pour la résolution du contexte lux (refactor de _compute_lux_target_position)."""
+    """Tests for resolving the lux context (refactor of _compute_lux_target_position)."""
 
     NOW = datetime(2026, 7, 25, 18, 40, 0, tzinfo=UTC)
 
@@ -707,13 +707,13 @@ class TestResolveLuxContext:
 
 
 # ---------------------------------------------------------------------------
-# Tests _apply_lux_glare — arbitrage anti-éblouissement par groupe
+# Tests _apply_lux_glare — anti-glare arbitration by group
 # ---------------------------------------------------------------------------
 
 
 class TestApplyLuxGlare:
-    """Scénario réel : grand (ouest), petit salon (sud) et cuisine (sud)
-    partagent le capteur lux du salon."""
+    """Real scenario: large window (west), small lounge (south) and kitchen
+    (south) share the lounge lux sensor."""
 
     def _windows(self):
         return [
@@ -748,7 +748,7 @@ class TestApplyLuxGlare:
         }
 
     def _ctx(self, lux=1000.0):
-        """Contexte lux : les 3 fenêtres résolvent sensor.salon_lux."""
+        """Lux context: all 3 windows resolve sensor.salon_lux."""
 
         def _one(pos=50):
             return {
@@ -765,7 +765,7 @@ class TestApplyLuxGlare:
         }
 
     def test_too_dark_tier0_opens_tier1_holds(self, coordinator_instance):
-        """Trop sombre : le grand (sans soleil direct) ouvre, les autres tiennent."""
+        """Too dark: the large window (no direct sunlight) opens, the others hold."""
         coordinator_instance.data = {}
         results = self._results()
         coordinator_instance._apply_lux_glare(self._ctx(1000.0), results, self._windows())
@@ -774,10 +774,10 @@ class TestApplyLuxGlare:
         assert results["Cuisine"]["desired_position"] == 50
 
     def test_too_dark_tier0_saturated_tier1_open_together(self, coordinator_instance):
-        """Grand saturé à 100 : petit salon ET cuisine ouvrent ensemble."""
+        """Large window saturated at 100: small lounge AND kitchen open together."""
         coordinator_instance.data = {"Grand": {"desired_position": 100}}
         ctx = self._ctx(1000.0)
-        ctx["Grand"]["current_position"] = 100  # déjà ouvert physiquement
+        ctx["Grand"]["current_position"] = 100  # already physically open
         ctx["Grand"]["fallback"] = 100
         results = self._results()
         coordinator_instance._apply_lux_glare(ctx, results, self._windows())
@@ -786,7 +786,7 @@ class TestApplyLuxGlare:
         assert results["Cuisine"]["desired_position"] == 60
 
     def test_too_bright_tier1_closes_tier0_holds(self, coordinator_instance):
-        """Trop clair : les fenêtres ensoleillées ferment, le grand tient."""
+        """Too bright: sunlit windows close, the large window holds."""
         coordinator_instance.data = {}
         results = self._results()
         coordinator_instance._apply_lux_glare(self._ctx(6000.0), results, self._windows())
@@ -795,14 +795,14 @@ class TestApplyLuxGlare:
         assert results["Cuisine"]["desired_position"] == 40
 
     def test_too_bright_tier1_saturated_tier0_closes(self, coordinator_instance):
-        """Ensoleillées déjà fermées : le grand ferme à son tour."""
+        """Sunlit windows already closed: the large window closes in turn."""
         coordinator_instance.data = {
             "Grand": {"desired_position": 50},
             "Petit salon": {"desired_position": 0},
             "Cuisine": {"desired_position": 0},
         }
         ctx = self._ctx(6000.0)
-        ctx["Petit salon"]["current_position"] = 0  # déjà fermé physiquement
+        ctx["Petit salon"]["current_position"] = 0  # already physically closed
         ctx["Petit salon"]["fallback"] = 0
         ctx["Cuisine"]["current_position"] = 0
         ctx["Cuisine"]["fallback"] = 0
@@ -813,7 +813,7 @@ class TestApplyLuxGlare:
         assert results["Cuisine"]["desired_position"] == 0
 
     def test_lux_none_fallback_for_all(self, coordinator_instance):
-        """Pas de capteur frais : position de repli, quel que soit le tier."""
+        """No fresh sensor: fallback position, regardless of the tier."""
         coordinator_instance.data = {}
         ctx = self._ctx(lux=None)
         results = self._results()
@@ -823,7 +823,7 @@ class TestApplyLuxGlare:
         assert results["Cuisine"]["desired_position"] == 50
 
     def test_no_sensor_window_is_singleton(self, coordinator_instance):
-        """Fenêtre sans capteur résolu : groupe singleton, repli sur fallback."""
+        """Window without a resolved sensor: singleton group, fallback used."""
         coordinator_instance.data = {}
         ctx = {
             "Isolée": {"lux": None, "fallback": 42, "current_position": 30, "sensors": set()},
@@ -842,10 +842,10 @@ class TestApplyLuxGlare:
         assert results["Isolée"]["desired_position"] == 42
 
     def test_respects_max_position_clamp(self, coordinator_instance):
-        """Le clamp min/max de la fenêtre s'applique après la stratégie."""
+        """The window's min/max clamp applies after the strategy."""
         coordinator_instance.data = {}
         windows = self._windows()
-        windows[0]["max_position"] = 55  # Grand plafonné à 55
+        windows[0]["max_position"] = 55  # Large window capped at 55
         ctx = self._ctx(1000.0)
         ctx["Grand"]["current_position"] = 50
         results = self._results()
@@ -854,16 +854,16 @@ class TestApplyLuxGlare:
 
 
 # ---------------------------------------------------------------------------
-# Régression : noms de fenêtres en doublon
+# Regression: duplicate window names
 # ---------------------------------------------------------------------------
 
 
 class TestDuplicateWindowNames:
-    """Deux fenêtres du même nom doivent coexister dans coordinator.data.
+    """Two windows with the same name must coexist in coordinator.data.
 
-    La clé doit être l'id stable de la fenêtre (id → cover_entity), pas le
-    nom : sinon une fenêtre écrase l'autre et le switch pilote le mauvais
-    volet (bug « set_auto_control ne met pas tous les volets en auto »).
+    The key must be the window's stable id (id → cover_entity), not the
+    name: otherwise one window overwrites the other and the switch controls
+    the wrong blind (bug "set_auto_control does not put all blinds in auto").
     """
 
     async def test_duplicate_names_both_present(self, mock_hass):
@@ -951,16 +951,16 @@ class TestDuplicateWindowNames:
 
 
 # ---------------------------------------------------------------------------
-# Test e2e du câblage glare dans _async_update_data
+# E2E test of the glare wiring in _async_update_data
 # ---------------------------------------------------------------------------
 
 
 class TestAsyncUpdateDataGlare:
-    """Test e2e : la branche d'activation glare dans _async_update_data.
+    """E2E test: the glare activation branch in _async_update_data.
 
-    Verrouille à la fois :
-    - le dispatch lux_target_glare (passe 1 sans clamp + _apply_lux_glare),
-    - le clamp différé de max_position en passe 2.
+    Locks in both:
+    - the lux_target_glare dispatch (pass 1 without clamp + _apply_lux_glare),
+    - the deferred max_position clamp in pass 2.
     """
 
     async def test_glare_dispatch_and_clamp(self, mock_hass):
@@ -1017,22 +1017,22 @@ class TestAsyncUpdateDataGlare:
 
         results = await coord._async_update_data()
 
-        # Sans champ "id", la clé retombe sur cover_entity
+        # Without an "id" field, the key falls back to cover_entity
         assert "cover.glare" in results
-        # Soleil plein sud + lux 9000 > haut → fermeture : 100 - 10 = 90,
-        # clamp max_position=80 en passe 2 → 80.
+        # Sun due south + lux 9000 > high → closing: 100 - 10 = 90,
+        # max_position=80 clamp in pass 2 → 80.
         assert results["cover.glare"]["desired_position"] == 80
         assert "cover.control" in results
         assert "desired_position" in results["cover.control"]
 
 
 # ---------------------------------------------------------------------------
-# Atténuation nuageuse e2e
+# Cloud factor attenuation e2e
 # ---------------------------------------------------------------------------
 
 
 class TestCloudFactorAttenuation:
-    """Le cloud_factor corrige lit_pct : sans lui, la couverture nuageuse est ignorée."""
+    """The cloud_factor corrects lit_pct: without it, cloud coverage is ignored."""
 
     async def _run(self, mock_hass, cloud_factor: float, weather_attrs: dict) -> dict:
         entry = MagicMock()
@@ -1092,13 +1092,13 @@ class TestCloudFactorAttenuation:
         assert results["cover.salon"]["lit_pct"] == pytest.approx(baseline / 2, rel=1e-3)
 
     async def test_condition_fallback_without_coverage(self, mock_hass):
-        """Entité météo sans attribut cloud_coverage : la condition (cloudy) suffit."""
+        """Weather entity without a cloud_coverage attribute: the condition (cloudy) suffices."""
         results = await self._run(mock_hass, 100, {"temperature": 12.0})
         assert results["cover.salon"]["lit_pct"] == pytest.approx(0.0)
 
 
 class TestSunGuard:
-    """sun.sun absent ou sans élévation/azimut → UpdateFailed, jamais de données figées."""
+    """sun.sun absent or without elevation/azimuth → UpdateFailed, never stale data."""
 
     def _make_coordinator(self, mock_hass):
         entry = MagicMock()

@@ -1,80 +1,80 @@
-# Spec — Stratégie `lux_target_glare` (anti-éblouissement)
+# Spec — `lux_target_glare` strategy (anti-glare)
 
-Date : 2026-08-30
+Date: 2026-08-30
 
-## Objectif
+## Goal
 
-Régulation lux multi-volets partageant un capteur : privilégier l'ouverture des fenêtres **sans soleil direct** (lumière indirecte) pour limiter l'éblouissement, en acceptant un glare résiduel une fois les fenêtres protégées saturées. Fermeture symétrique : les fenêtres ensoleillées ferment en premier.
+Multi-blind lux regulation sharing one sensor: favor opening the windows **without direct sunlight** (indirect light) to limit glare, accepting residual glare once the protected windows are saturated. Symmetrical closing: sunlit windows close first.
 
-## Contexte
+## Context
 
-Cas d'usage réel : 3 volets partagent le capteur lux du salon —
+Real use case: 3 blinds share the living room lux sensor —
 
-- 2 volets salon (grand orienté ouest, petit salon orienté sud) : `lux_area_id` = pièce salon
-- 1 volet cuisine (orienté sud) : `lux_sensors` manuel pointant le capteur du salon (la cuisine n'a pas de pièce HA avec capteur)
+- 2 living room blinds (large one facing west, small living room facing south): `lux_area_id` = living room area
+- 1 kitchen blind (facing south): manual `lux_sensors` pointing at the living room sensor (the kitchen has no HA area with a sensor)
 
-L'existant `lux_target` bouge tous les volets d'un même pas dans la même direction à chaque cycle, sans considération de l'exposition solaire propre à chaque fenêtre.
+The existing `lux_target` moves all blinds by the same step in the same direction on each cycle, without considering the solar exposure specific to each window.
 
-## Stratégie (strategies.py — pure, testable sans HA)
+## Strategy (strategies.py — pure, testable without HA)
 
-Classe `LuxTargetGlareStrategy` :
+`LuxTargetGlareStrategy` class:
 
 - `name = "lux_target_glare"`
 - `label = "Cible lux anti-éblouissement (priorité sans soleil direct)"`
-- Enregistrée dans `STRATEGIES` (apparaît automatiquement dans le select par fenêtre via `STRATEGY_OPTIONS`)
+- Registered in `STRATEGIES` (appears automatically in the per-window select via `STRATEGY_OPTIONS`)
 
-Entrées dans `data` :
+Inputs in `data`:
 
-- Existantes : `lux_value`, `current_position`, `lux_high`, `lux_low`, `lux_step`
-- Nouvelles (calculées par le coordinator) : `can_open`, `can_close`
+- Existing: `lux_value`, `current_position`, `lux_high`, `lux_low`, `lux_step`
+- New (computed by the coordinator): `can_open`, `can_close`
 
-Logique :
+Logic:
 
-- `lux is None` → position courante (inchangé)
-- `lux > lux_high` et `can_close` → `max(0, cur - step)` ; sinon position courante
-- `lux < lux_low` et `can_open` → `min(100, cur + step)` ; sinon position courante
-- Zone morte (`lux_low <= lux <= lux_high`) → position courante
+- `lux is None` → current position (unchanged)
+- `lux > lux_high` and `can_close` → `max(0, cur - step)`; otherwise current position
+- `lux < lux_low` and `can_open` → `min(100, cur + step)`; otherwise current position
+- Dead band (`lux_low <= lux <= lux_high`) → current position
 
-## Flags `can_open` / `can_close` (coordinator.py)
+## `can_open` / `can_close` flags (coordinator.py)
 
-Tier par fenêtre, codé en dur :
+Per-window tier, hard-coded:
 
-- **Tier 0** : pas de soleil direct — `lit_pct == 0` (inclut `behind`, déjà `lit_pct = 0`)
-- **Tier 1** : soleil direct — `lit_pct > 0`
+- **Tier 0**: no direct sunlight — `lit_pct == 0` (includes `behind`, already `lit_pct = 0`)
+- **Tier 1**: direct sunlight — `lit_pct > 0`
 
-Définitions :
+Definitions:
 
-- **Ouverture** : `can_open = (tier == 0) OU (aucune fenêtre tier 0 du groupe n'a de marge)` où marge = `previous_desired < max_position`
-- **Fermeture** : `can_close = (tier == 1) OU (aucune fenêtre tier 1 du groupe n'a de marge)` où marge = `previous_desired > min_position`
+- **Opening**: `can_open = (tier == 0) OR (no tier 0 window of the group has headroom)` where headroom = `previous_desired < max_position`
+- **Closing**: `can_close = (tier == 1) OR (no tier 1 window of the group has headroom)` where headroom = `previous_desired > min_position`
 
-Cas limites :
+Edge cases:
 
-- `previous_desired is None` (1er cycle) → considéré **avec** marge
-- Fenêtre seule dans son groupe → `can_open = can_close = True` (comportement équivalent à `lux_target`)
-- `previous_desired` est la valeur déjà clampée min/max du cycle précédent (déjà stockée par le coordinator)
+- `previous_desired is None` (1st cycle) → considered **with** headroom
+- Window alone in its group → `can_open = can_close = True` (behavior equivalent to `lux_target`)
+- `previous_desired` is the value already clamped to min/max from the previous cycle (already stored by the coordinator)
 
-## Regroupement (coordinator.py)
+## Grouping (coordinator.py)
 
-- Refactor de `_compute_lux_target_position` : séparer la résolution/agrégation lux (retourne `lux_value` ou None, conserve les flags stale/mouvement existants) du calcul de position
-- `_async_update_data` en 2 passes :
-  - **Passe 1** (inchangée) : calcul solaire par fenêtre (`compute_window` → `lit_pct`, `behind`) + résolution/agrégation lux
-  - **Passe 2** (nouvelle) : pour les fenêtres en stratégie lux — union des fenêtres dont les **ensembles de capteurs résolus** s'intersectent (gère salon par `lux_area_id` + cuisine par `lux_sensors` manuel pointant le capteur salon), calcul des flags `can_open`/`can_close`, puis position désirée
-- Clamp min/max existant appliqué après la stratégie
-- Fenêtre lux sans capteur résolu → fallback actuel (position inchangée, log d'avertissement existant conservé)
+- Refactor of `_compute_lux_target_position`: separate the lux resolution/aggregation (returns `lux_value` or None, keeps the existing stale/movement flags) from the position computation
+- `_async_update_data` in 2 passes:
+  - **Pass 1** (unchanged): solar computation per window (`compute_window` → `lit_pct`, `behind`) + lux resolution/aggregation
+  - **Pass 2** (new): for the windows on a lux strategy — union of the windows whose **resolved sensor sets** intersect (handles living room via `lux_area_id` + kitchen via manual `lux_sensors` pointing at the living room sensor), computation of the `can_open`/`can_close` flags, then desired position
+- Existing min/max clamp applied after the strategy
+- Lux window without a resolved sensor → current fallback (position unchanged, existing warning log kept)
 
 ## UX
 
-- Aucun nouveau champ de configuration : sélection via le select par fenêtre existant, réutilise `lux_high` / `lux_low` / `lux_step`
-- `lux_target` actuel intact — zéro régression
-- Simulateur HTML non concerné (moteur solaire inchangé, la stratégie est au-dessus)
+- No new configuration field: selection via the existing per-window select, reuses `lux_high` / `lux_low` / `lux_step`
+- Current `lux_target` intact — zero regression
+- HTML simulator not concerned (solar engine unchanged, the strategy sits on top of it)
 
-## Tests (~12 nouveaux)
+## Tests (~12 new)
 
-- Strategy pure : gating par `can_open`/`can_close`, pas ±step, `lux is None`, zone morte
-- Coordinator : regroupement par intersection de capteurs résolus (salon-area + cuisine-manuelle dans le même groupe), tiering `lit_pct`, saturation max/min, 1er cycle `None`, fallback sans capteur, groupe singleton
+- Pure strategy: gating by `can_open`/`can_close`, ±step, `lux is None`, dead band
+- Coordinator: grouping by intersection of resolved sensors (living-room area + manual kitchen in the same group), `lit_pct` tiering, max/min saturation, 1st cycle `None`, fallback without sensor, singleton group
 
-## Hors périmètre
+## Out of scope
 
-- Tiers multiples (> 2)
-- Seuil de tier configurable
-- Arbitrage d'un seul mouvant par cycle (le `stagger_delay` existant gère la simultanéité des commandes)
+- Multiple tiers (> 2)
+- Configurable tier threshold
+- Arbitration of a single moving blind per cycle (the existing `stagger_delay` handles command simultaneity)

@@ -435,7 +435,7 @@ if(useScreen){
   const litArea = litWidth*litHeight;
   const pct = area>0 ? (litArea/area*100) : 0;
 
-  // --- Calcul du store ---
+  // --- Blind computation ---
   const coverPos = parseFloat($('cover-pos').value);
   const tiltThreshold = parseFloat($('tilt-threshold').value);
   const slatTransmission = parseFloat($('slat-transmission').value)/100;
@@ -445,7 +445,7 @@ if(useScreen){
     const litW = Math.max(0, W-dLat);
 
     if(tiltThreshold>0 && tiltThreshold<100 && coverPos <= tiltThreshold){
-      // Phase tilt : store baissé, lamelles basculent
+      // Tilt phase: blind lowered, slats tilt
       coverPhase = 'tilt';
       coverY = Hw;
       const transmission = (coverPos / tiltThreshold) * slatTransmission;
@@ -453,18 +453,18 @@ if(useScreen){
       coverLitPct = (litW * baseLitH * transmission / area * 100);
       coverLitArea = litW * baseLitH * transmission;
     } else if(tiltThreshold>0 && tiltThreshold<100){
-      // Phase levée : lamelles ouvertes, bas du store lève
+      // Lift phase: slats open, the bottom of the blind rises
       coverPhase = 'lift';
       const effPos = (coverPos - tiltThreshold) / (100 - tiltThreshold) * 100;
       coverY = Hw * (1 - effPos/100);
 
-      // Zone dégagée
+      // Clear zone
       const clearTop = Math.max(dVert, coverY);
       const clearBottom = Hw - yOmbre;
       const clearH = Math.max(0, clearBottom - clearTop);
       const clearLit = litW * clearH;
 
-      // Zone couverte (lamelles ouvertes)
+      // Covered zone (open slats)
       const slatTop = dVert;
       const slatBottom = Math.min(coverY, Hw - yOmbre);
       const slatH = Math.max(0, slatBottom - slatTop);
@@ -473,7 +473,7 @@ if(useScreen){
       coverLitPct = (clearLit + slatLit) / area * 100;
       coverLitArea = clearLit + slatLit;
     } else {
-      // Pas de tilt : modèle simple
+      // No tilt: simple model
       coverY = Hw * (1 - coverPos/100);
       const covTop = Math.max(dVert, coverY);
       const covBottom = Hw - yOmbre;
@@ -545,7 +545,7 @@ function renderStatus(r){
   }
 }
 
-// ---------- Vue en plan ----------
+// ---------- Plan view ----------
 function renderPlan(r){
   const svg=$('svg-plan');
   const cx=190, wallY=170;
@@ -599,7 +599,7 @@ function renderPlan(r){
   svg.innerHTML = `<defs><marker id="arrowplan" markerWidth="8" markerHeight="8" refX="4" refY="4" orient="auto"><path d="M0,0 L8,4 L0,8 z" fill="var(--sun)"/></marker></defs>` + parts.join('');
 }
 
-// ---------- Coupe verticale ----------
+// ---------- Vertical section ----------
 function renderSection(r){
   const svg=$('svg-section');
   const groundY=230;
@@ -629,17 +629,17 @@ function renderSection(r){
     const baseLitH = Math.max(0, r.litHeight*scale);
 
     if(r.coverPos>=100){
-      // Pas de store ou store ouvert : rendu architectural classique
+      // No blind or blind open: classic architectural rendering
       parts.push(`<rect x="${litX}" y="${baseLitY}" width="${litW}" height="${baseLitH}" fill="var(--sun)" opacity="0.85"/>`);
     } else if(r.coverPhase==='tilt'){
-      // Phase tilt : toute la zone éclairée est filtrée par les lamelles
+      // Tilt phase: the whole lit area is filtered by the slats
       const transmission = (r.coverPos / r.tiltThreshold) * (r.slatTransmission / 100);
       parts.push(`<rect x="${litX}" y="${baseLitY}" width="${litW}" height="${baseLitH}" fill="var(--sun-filtered)" opacity="${0.3 + 0.6*transmission}"/>`);
     } else {
-      // Phase levée : split entre zone dégagée (plein soleil) et zone couverte (filtrée)
+      // Lift phase: split between clear zone (full sun) and covered zone (filtered)
       const coverYPx = headY + r.coverY*scale;
 
-      // Zone dégagée (sous le store)
+      // Clear zone (below the blind)
       const clearTop = Math.max(r.dVert, r.coverY);
       const clearYPx = headY + clearTop*scale;
       const clearBottom = r.Hw - r.yOmbre;
@@ -648,7 +648,7 @@ function renderSection(r){
         parts.push(`<rect x="${litX}" y="${clearYPx}" width="${litW}" height="${clearH}" fill="var(--sun)" opacity="0.85"/>`);
       }
 
-      // Zone couverte par le store (lamelles ouvertes, lumière filtrée)
+      // Zone covered by the blind (open slats, filtered light)
       const slatTop = r.dVert;
       const slatYPx = headY + slatTop*scale;
       const slatBottom = Math.min(r.coverY, r.Hw - r.yOmbre);
@@ -658,7 +658,7 @@ function renderSection(r){
         parts.push(`<rect x="${litX}" y="${slatYPx}" width="${litW}" height="${slatH}" fill="var(--sun-filtered)" opacity="${0.15 + 0.7*slatTransp}"/>`);
       }
 
-      // Barre du bas du store
+      // Bottom rail of the blind
       const barH = Math.max(3, Math.min(8, r.Hw*scale*0.04));
       parts.push(`<rect x="${winX0-2}" y="${coverYPx-barH/2}" width="${winPxW+4}" height="${barH}" fill="var(--text-muted)" rx="1"/>`);
     }
@@ -677,7 +677,7 @@ function renderSection(r){
     parts.push(`<rect x="${shadowX}" y="${headY}" width="${dLatPx}" height="${winPxH}" fill="var(--shadow-fill)" opacity="0.85"/>`);
   }
 
-  // Store : lignes de lamelles en phase tilt
+  // Blind: slat lines in the tilt phase
   if(!r.behind && r.coverPhase==='tilt' && r.litHeight>0){
     const dLatPx = r.W>0 ? (r.dLat/r.W)*winPxW : 0;
     const litX2 = r.gamma>0 ? winX0 : winX0+dLatPx;

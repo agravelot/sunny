@@ -1,30 +1,30 @@
 # CI Code Quality — Phase 1
 
 Date: 2026-07-24
-Statut: Approuvé
+Status: Approved
 
-## Objectif
+## Goal
 
-Ajouter ruff (lint + format) et yamllint au workflow CI existant pour améliorer la qualité du code Python et YAML.
+Add ruff (lint + format) and yamllint to the existing CI workflow to improve the quality of the Python and YAML code.
 
-## Approche
+## Approach
 
-Configuration permissive (`continue-on-error: true`) — les outils signalent les problèmes sans bloquer le merge. Chaque phase successive resserre la tolérance.
+Permissive configuration (`continue-on-error: true`) — the tools report problems without blocking the merge. Each successive phase tightens the tolerance.
 
-## Fichiers à créer
+## Files to create
 
-| Fichier | Contenu |
+| File | Content |
 |---------|---------|
-| `ruff.toml` | Configuration Ruff (sélection de règles, permissif) |
-| `.pre-commit-config.yaml` | Hooks pre-commit (créé maintenant, activé en phase 3) |
+| `ruff.toml` | Ruff configuration (rule selection, permissive) |
+| `.pre-commit-config.yaml` | pre-commit hooks (created now, enabled in phase 3) |
 
-## Fichiers à modifier
+## Files to modify
 
-| Fichier | Changement |
+| File | Change |
 |---------|------------|
-| `.github/workflows/validate.yml` | Ajouter un job `quality` parallèle |
+| `.github/workflows/validate.yml` | Add a parallel `quality` job |
 
-## Configuration Ruff (`ruff.toml`)
+## Ruff configuration (`ruff.toml`)
 
 ```toml
 target-version = "py313"
@@ -33,8 +33,8 @@ line-length = 100
 lint.select = ["F", "E", "W", "I", "N", "UP", "YTT"]
 
 lint.ignore = [
-    "E501",  # line-too-long — géré par ruff format
-    "E741",  # ambiguous-variable-name — trop de single-letter vars existantes
+    "E501",  # line-too-long — handled by ruff format
+    "E741",  # ambiguous-variable-name — too many existing single-letter vars
 ]
 
 [format]
@@ -43,7 +43,7 @@ indent-style = "space"
 docstring-code-format = false
 ```
 
-## Nouveau job CI : `quality`
+## New CI job: `quality`
 
 ```yaml
 quality:
@@ -62,12 +62,12 @@ quality:
         continue-on-error: true
 ```
 
-## Phases ultérieures
+## Later phases
 
-| Phase | Contenu | Bloque le merge ? |
+| Phase | Content | Blocks the merge? |
 |-------|---------|-------------------|
-| 1 | Ruff + yamllint | Non (warnings) |
-| 2 | MyPy | Non (permissif) |
-| 3 | Activer pre-commit | Non |
-| 4 | reviewdog pour PR comments | Non |
-| 5 | ⬆️ Tout passer en `continue-on-error: false` | Oui |
+| 1 | Ruff + yamllint | No (warnings) |
+| 2 | MyPy | No (permissive) |
+| 3 | Enable pre-commit | No |
+| 4 | reviewdog for PR comments | No |
+| 5 | ⬆️ Switch everything to `continue-on-error: false` | Yes |

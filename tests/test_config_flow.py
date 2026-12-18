@@ -1,4 +1,4 @@
-"""Tests unitaires pour la validation du config flow Sunny."""
+"""Unit tests for the Sunny config flow validation."""
 
 import sys
 from pathlib import Path
@@ -11,7 +11,7 @@ sys.path.insert(0, str(SRC.parent))
 
 
 # ---------------------------------------------------------------------------
-# Mocks des modules Home Assistant (import de config_flow uniquement)
+# Mocks of the Home Assistant modules (config_flow import only)
 # ---------------------------------------------------------------------------
 
 
@@ -25,8 +25,8 @@ class _MockOptionsFlow:
 
 
 class _MockDataUpdateCoordinator:
-    # coordinator.py déclare DataUpdateCoordinator[dict[str, Any]] : le mock
-    # doit supporter la souscription.
+    # coordinator.py declares DataUpdateCoordinator[dict[str, Any]]: the mock
+    # must support subscription.
     __class_getitem__ = classmethod(lambda cls, item: cls)
 
 
@@ -89,9 +89,9 @@ from sunny import config_flow as cfg  # noqa: E402
 
 
 class TestIsWindowNameDuplicate:
-    """Régression : la comparaison doit être insensible à la casse et aux
-    espaces, sinon « Salon » et « salon » coexistent et les données du
-    coordinator s'écrasent mutuellement."""
+    """Regression: the comparison must be case- and whitespace-insensitive,
+    otherwise "Salon" and "salon" coexist and the coordinator data
+    overwrite each other."""
 
     def test_exact_duplicate(self):
         windows = [{"name": "salon"}, {"name": "cuisine"}]
@@ -128,10 +128,10 @@ class TestIsWindowNameDuplicate:
 
 
 class TestIsCoverEntityDuplicate:
-    """Régression : deux fenêtres ne doivent pas partager le même store.
+    """Regression: two windows must not share the same cover.
 
-    Le coordinateur indexe par cover_entity (_window_key) : un doublon
-    écrase silencieusement les données de l'autre fenêtre."""
+    The coordinator indexes by cover_entity (_window_key): a duplicate
+    silently overwrites the other window's data."""
 
     def test_exact_duplicate(self):
         windows = [{"cover_entity": "cover.salon"}, {"cover_entity": "cover.cuisine"}]
@@ -155,17 +155,17 @@ class TestIsCoverEntityDuplicate:
 
 
 # ---------------------------------------------------------------------------
-# Tests SunnyOptionsFlow.__init__ (copie profonde des options)
+# Tests SunnyOptionsFlow.__init__ (deep copy of the options)
 # ---------------------------------------------------------------------------
 
 
 class TestOptionsFlowDeepCopy:
-    """Régression : le flow doit copier profondément entry.options.
+    """Regression: the flow must deep-copy entry.options.
 
-    Une copie superficielle fait partager la liste 'windows' et ses dicts
-    imbriqués avec entry.options. Les mutations du flow modifient alors
-    l'objet d'origine, HA ne détecte aucun changement et n'écrit rien
-    (perte silencieuse des ajouts/éditions/suppressions de fenêtres)."""
+    A shallow copy shares the 'windows' list and its nested dicts with
+    entry.options. Mutations in the flow then modify the original object,
+    HA detects no change and writes nothing (silent loss of window
+    additions/edits/deletions)."""
 
     def test_windows_list_is_independent(self):
         config_entry = MagicMock()
@@ -174,8 +174,8 @@ class TestOptionsFlowDeepCopy:
 
         flow = cfg.SunnyOptionsFlow(config_entry)
 
-        # Garde : sans base OptionsFlowWithReload réelle, cfg.SunnyOptionsFlow
-        # serait un MagicMock et le test ne vérifierait rien.
+        # Guard: without a real OptionsFlowWithReload base, cfg.SunnyOptionsFlow
+        # would be a MagicMock and the test would verify nothing.
         assert type(flow) is cfg.SunnyOptionsFlow
         assert flow.data["windows"] is not config_entry.options["windows"]
         assert flow.data["windows"][0] is not config_entry.options["windows"][0]
@@ -193,7 +193,7 @@ class TestOptionsFlowDeepCopy:
 
 
 # ---------------------------------------------------------------------------
-# Régression : index de fenêtre périmé dans async_step_edit_window
+# Regression: stale window index in async_step_edit_window
 # ---------------------------------------------------------------------------
 
 
@@ -207,22 +207,22 @@ def _make_options_flow(windows: list[dict]) -> cfg.SunnyOptionsFlow:
 
 
 class TestEditWindowStaleIndex:
-    """Régression : si la fenêtre éditée disparaît entre deux étapes (index
-    périmé), le flow doit abandonner l'édition et revenir à l'accueil au lieu
-    de planter sur un index hors limites ou de réinventer la fenêtre."""
+    """Regression: if the edited window disappears between two steps (stale
+    index), the flow must abandon the edit and return to the start page
+    instead of crashing on an out-of-range index or reinventing the window."""
 
     @pytest.mark.asyncio
     async def test_stale_index_on_submit_returns_to_init(self):
         windows = [{"name": "Salon", "cover_entity": "cover.salon"}]
         flow = _make_options_flow(windows)
-        flow._editing = 5  # index périmé (fenêtre supprimée entre les étapes)
+        flow._editing = 5  # stale index (window removed between steps)
 
         result = await flow.async_step_edit_window({"name": "Salon", "cover_entity": "cover.salon"})
 
         assert result == {"type": "form"}
         assert flow.async_show_form.call_args.kwargs["step_id"] == "init"
         assert flow._editing is None
-        # Aucune fenêtre réinventée ni modifiée.
+        # No window reinvented or modified.
         assert flow.data["windows"] == windows
 
     @pytest.mark.asyncio
@@ -250,7 +250,7 @@ class TestEditWindowStaleIndex:
 
     @pytest.mark.asyncio
     async def test_valid_index_merges_preserving_id_and_obstacles(self):
-        """Un index valide fusionne sans effacer 'id' ni 'obstacles'."""
+        """A valid index merges without clearing 'id' or 'obstacles'."""
         windows = [
             {
                 "name": "Salon",
@@ -274,7 +274,7 @@ class TestEditWindowStaleIndex:
 
 
 class _NotLoadedEntry:
-    """Entry jamais chargée : aucun attribut runtime_data."""
+    """Entry never loaded: no runtime_data attribute."""
 
     entry_id = "test_entry"
     options = {"windows": []}
@@ -282,7 +282,7 @@ class _NotLoadedEntry:
 
 
 class TestWeatherStep:
-    """weather_entity/cloud_factor sont des données d'entry, pas des options."""
+    """weather_entity/cloud_factor are entry data, not options."""
 
     @pytest.mark.asyncio
     async def test_submit_writes_entry_data_and_refreshes(self):
@@ -306,7 +306,7 @@ class TestWeatherStep:
             cfg.CONF_CLOUD_FACTOR: 40,
         }
         coordinator.async_request_refresh.assert_awaited_once()
-        # Les réglages météo ne vont pas dans les options.
+        # Weather settings do not go into the options.
         assert cfg.CONF_WEATHER_ENTITY not in flow.entry.options
 
     @pytest.mark.asyncio

@@ -1,4 +1,4 @@
-"""Coordinateur de données pour l'intégration Sunny."""
+"""Data coordinator for the Sunny integration."""
 
 import logging
 from datetime import UTC, datetime
@@ -43,25 +43,25 @@ _LOGGER = logging.getLogger(__name__)
 
 
 def _window_key(win: dict, idx: int = 0) -> str:
-    """Clé stable d'une fenêtre : id → cover_entity → index.
+    """Stable key of a window: id → cover_entity → index.
 
-    Le nom de fenêtre n'est PAS une clé fiable : deux fenêtres peuvent
-    porter le même nom (config antérieure à la validation) et leurs
-    entrées s'écraseraient mutuellement.
+    The window name is NOT a reliable key: two windows may
+    carry the same name (config prior to validation) and their
+    entries would overwrite each other.
 
-    Le repli positionnel `fenetre_{idx}` est legacy : il ne couvre que les
-    fenêtres sans `id` ni `cover_entity`, éliminées par la migration de
-    `__init__.py` au démarrage. Conservé par prudence, pas supprimé.
+    The positional fallback `fenetre_{idx}` is legacy: it only covers
+    windows without `id` or `cover_entity`, removed by the migration in
+    `__init__.py` at startup. Kept for safety, not removed.
     """
     return win.get("id") or win.get("cover_entity") or f"fenetre_{idx}"
 
 
 def _merge_sensor_groups(resolved: dict[str, set[str]]) -> list[list[str]]:
-    """Fusionne les fenêtres partageant au moins un capteur lux résolu.
+    """Merge windows sharing at least one resolved lux sensor.
 
-    Chaque groupe est une liste de noms de fenêtres. Deux fenêtres dont les
-    ensembles de capteurs s'intersectent — directement ou via une chaîne —
-    finissent dans le même groupe.
+    Each group is a list of window names. Two windows whose sensor
+    sets intersect — directly or through a chain —
+    end up in the same group.
     """
     groups = [[name] for name in resolved]
     changed = True
@@ -82,10 +82,10 @@ def _merge_sensor_groups(resolved: dict[str, set[str]]) -> list[list[str]]:
 
 
 class SunnyCoordinator(DataUpdateCoordinator[dict[str, Any]]):
-    """Coordinateur qui recalcule l'ensoleillement à la demande.
+    """Coordinator that recomputes sunlight on demand.
 
-    Aucun polling : le recalcul a lieu au setup puis à chaque appel du
-    service `sunny.refresh`.
+    No polling: the recomputation happens at setup then on each call of the
+    `sunny.refresh` service.
     """
 
     def __init__(self, hass: HomeAssistant, entry: ConfigEntry) -> None:
@@ -102,9 +102,9 @@ class SunnyCoordinator(DataUpdateCoordinator[dict[str, Any]]):
         return self.entry.options.get(CONF_STAGGER_DELAY, DEFAULT_STAGGER_DELAY)
 
     def _resolve_lux_sensors(self, win: dict) -> list[str]:
-        """Résout la liste des capteurs lux pour une fenêtre.
+        """Resolve the list of lux sensors for a window.
 
-        Priorité : lux_sensors (explicite) > lux_area_id (découverte zone HA).
+        Priority: lux_sensors (explicit) > lux_area_id (HA zone discovery).
         """
         explicit = win.get("lux_sensors", [])
         if isinstance(explicit, str):
@@ -136,10 +136,10 @@ class SunnyCoordinator(DataUpdateCoordinator[dict[str, Any]]):
         return sensors
 
     def _previous_desired(self, win_key: str) -> int | None:
-        """Position désirée calculée au rafraîchissement précédent.
+        """Desired position computed on the previous refresh.
 
-        Sert de référence stable quand la position courante du volet n'est
-        pas fiable (mouvement en cours, capteurs lux pollués par le store).
+        Serves as a stable reference when the blind's current position is
+        not reliable (movement in progress, lux sensors polluted by the blind).
         """
         data = getattr(self, "data", None)
         if not data:
@@ -150,15 +150,15 @@ class SunnyCoordinator(DataUpdateCoordinator[dict[str, Any]]):
         return window_data.get("desired_position")
 
     def _resolve_lux_context(self, win: dict, win_key: str) -> dict:
-        """Résout le contexte lux d'une fenêtre.
+        """Resolve a window's lux context.
 
-        Retourne un dict avec :
-        - "lux" : valeur lux agrégée, ou None si capteur indisponible/stale
-          ou volet en mouvement
-        - "fallback" : position de repli (snapshot précédent si disponible,
-          sinon position courante du volet)
-        - "current_position" : position courante du volet (100 si inconnue)
-        - "sensors" : ensemble des capteurs lux résolus
+        Return a dict with:
+        - "lux": aggregated lux value, or None if sensor unavailable/stale
+          or blind in motion
+        - "fallback": fallback position (previous snapshot if available,
+          otherwise the blind's current position)
+        - "current_position": blind's current position (100 if unknown)
+        - "sensors": set of resolved lux sensors
         """
         name = win.get("name", "Fenêtre")
         cover_entity = win.get("cover_entity", "")
@@ -177,10 +177,10 @@ class SunnyCoordinator(DataUpdateCoordinator[dict[str, Any]]):
         previous_desired = self._previous_desired(win_key)
         fallback = previous_desired if previous_desired is not None else current_position
 
-        # Volet en mouvement : la position instantanée ne correspondra pas à
-        # la position d'arrêt et le capteur lux ne reflète pas la position
-        # finale → conserver le snapshot précédent pour éviter que le switch
-        # ne prenne le settle pour une intervention manuelle.
+        # Blind in motion: the instantaneous position will not match
+        # the stop position and the lux sensor does not reflect the final
+        # position → keep the previous snapshot so the switch
+        # does not take the settle for a manual intervention.
         if cover_state is not None and str(cover_state.state) in ("opening", "closing", "moving"):
             return {
                 "lux": None,
@@ -265,9 +265,9 @@ class SunnyCoordinator(DataUpdateCoordinator[dict[str, Any]]):
         }
 
     def _compute_lux_target_position(self, win: dict, strategy, win_key: str) -> int:
-        """Calcule la position pour une fenêtre en stratégie lux_target.
+        """Compute the position for a window in lux_target strategy.
 
-        Retourne la position inchangée si aucun capteur frais.
+        Return the position unchanged if no fresh sensor.
         """
         ctx = self._resolve_lux_context(win, win_key)
         lux = ctx["lux"]
@@ -293,15 +293,15 @@ class SunnyCoordinator(DataUpdateCoordinator[dict[str, Any]]):
         return new_position
 
     def _apply_lux_glare(self, lux_ctx: dict, results: dict, windows: list) -> None:
-        """Calcule desired_position des fenêtres en stratégie lux_target_glare.
+        """Compute desired_position of windows in lux_target_glare strategy.
 
-        Regroupe les fenêtres partageant au moins un capteur lux résolu, puis
-        applique la priorité anti-éblouissement : ouverture des fenêtres sans
-        soleil direct en premier, fermeture des fenêtres ensoleillées en
-        premier. Les fenêtres d'exposition similaire bougent ensemble.
+        Group windows sharing at least one resolved lux sensor, then
+        apply the anti-glare priority: opening windows without direct
+        sunlight first, closing sunlit windows first. Windows with similar
+        exposure move together.
 
-        lux_ctx et results sont indexés par la clé stable de fenêtre
-        (_window_key), pas par son nom.
+        lux_ctx and results are indexed by the stable window key
+        (_window_key), not by its name.
         """
         strategy = get_strategy("lux_target_glare")
         wins_by_key = {_window_key(w, i): w for i, w in enumerate(windows)}
@@ -318,7 +318,7 @@ class SunnyCoordinator(DataUpdateCoordinator[dict[str, Any]]):
             max_pos = int(win.get(CONF_MAX_POSITION, DEFAULT_MAX_POSITION))
             bounds[key] = (min_pos, max_pos)
             prev = self._previous_desired(key)
-            # Premier cycle sans historique : marge considérée disponible
+            # First cycle without history: margin considered available
             open_margins[key] = True if prev is None else prev < max_pos
             close_margins[key] = True if prev is None else prev > min_pos
 
@@ -388,9 +388,9 @@ class SunnyCoordinator(DataUpdateCoordinator[dict[str, Any]]):
         for idx, win in enumerate(windows):
             name = win.get("name", "Fenêtre")
             win_id = _window_key(win, idx)
-            # Position de la maison par défaut ; les attributs de la zone
-            # (si définie) la remplacent. Les champs latitude/longitude par
-            # fenêtre n'existent dans aucun schéma : lecture morte supprimée.
+            # House position by default; the zone attributes
+            # (if defined) replace it. The per-window latitude/longitude
+            # fields do not exist in any schema: dead read removed.
             lat = self.hass.config.latitude
             lon = self.hass.config.longitude
             zone_entity = win.get("zone_entity")
@@ -444,8 +444,8 @@ class SunnyCoordinator(DataUpdateCoordinator[dict[str, Any]]):
                 "target_illumination", DEFAULT_TARGET_ILLUMINATION
             )
             data["max_illumination"] = win.get("max_illumination", DEFAULT_MAX_ILLUMINATION)
-            # Ensoleillement géométrique corrigé des nuages, une fois pour
-            # toutes les stratégies (cf. strategies.apply_cloud_factor).
+            # Geometric sunlight corrected for clouds, once for
+            # all strategies (cf. strategies.apply_cloud_factor).
             data["lit_pct"] = apply_cloud_factor(
                 data.get("lit_pct", 0.0),
                 cloud_factor,
@@ -456,7 +456,7 @@ class SunnyCoordinator(DataUpdateCoordinator[dict[str, Any]]):
             strategy = get_strategy(strategy_name)
             data["strategy"] = strategy_name
             if strategy_name == "lux_target_glare":
-                # Passe 2 : arbitrage par groupe de capteurs partagés
+                # Pass 2: arbitration per group of shared sensors
                 lux_ctx[win_id] = self._resolve_lux_context(win, win_id)
             elif strategy_name == "lux_target":
                 data["desired_position"] = self._compute_lux_target_position(win, strategy, win_id)

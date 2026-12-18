@@ -1,4 +1,4 @@
-"""Tests unitaires pour les entités number de bornes min/max."""
+"""Unit tests for the min/max bounds number entities."""
 
 import sys
 from pathlib import Path
@@ -11,7 +11,7 @@ sys.path.insert(0, str(SRC))
 
 
 # ---------------------------------------------------------------------------
-# Mocks des modules Home Assistant
+# Mocks of the Home Assistant modules
 # ---------------------------------------------------------------------------
 
 
@@ -50,8 +50,8 @@ class _MockCoordinatorEntity:
 
 
 class _MockDataUpdateCoordinator:
-    # SunnyCoordinator hérite de DataUpdateCoordinator[dict[str, Any]] :
-    # le mock doit supporter la souscription.
+    # SunnyCoordinator inherits from DataUpdateCoordinator[dict[str, Any]]:
+    # the mock must support subscription.
     __class_getitem__ = classmethod(lambda cls, item: cls)
 
     def __init__(self, *args, **kwargs):
@@ -139,7 +139,7 @@ def _setup_ha_mocks():
     sys.modules["homeassistant.config_entries"] = ha_config_entries
     sys.modules["homeassistant.const"] = ha_const
 
-    # homeassistant.components.sensor reste mocké par précaution
+    # homeassistant.components.sensor stays mocked as a precaution
     class _MockSensorEntity:
         pass
 
@@ -270,7 +270,7 @@ class TestSunnyMinPositionNumber:
 
     @pytest.mark.asyncio
     async def test_set_value_rounds(self, min_number, mock_coordinator, mock_hass):
-        # Régression : int() tronquait (25.6 → 25), round() arrondit au plus proche.
+        # Regression: int() truncated (25.6 → 25), round() rounds to nearest.
         mock_hass.config_entries.async_update_entry.reset_mock()
         await min_number.async_set_native_value(25.6)
         args = mock_hass.config_entries.async_update_entry.call_args

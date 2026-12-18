@@ -1,88 +1,88 @@
-# Stratégie `lux_target` — régulation par capteur lux intérieur
+# `lux_target` strategy — regulation from an indoor lux sensor
 
-## Objectif
+## Goal
 
-Nouvelle stratégie de pilotage qui maintient un niveau de luminosité intérieure cible en ajustant la position du store par paliers, en se basant sur un ou plusieurs capteurs lux placés dans la pièce.
+New control strategy that maintains a target indoor brightness level by adjusting the blind position in steps, based on one or more lux sensors placed in the room.
 
 ## Motivation
 
-Les stratégies existantes sont purement géométriques (position du soleil, ombres). Un capteur lux réel dans la pièce permet de prendre en compte la lumière diffuse, les nuages, et l'effet réel des stores — choses que le modèle solaire ne capte pas.
+The existing strategies are purely geometric (sun position, shadows). A real lux sensor in the room makes it possible to account for diffuse light, clouds, and the actual effect of the blinds — things the solar model does not capture.
 
 ## Architecture
 
-Stratégie **stateless** — pas d'état interne, toute la logique d'orchestration (lecture capteurs, fraîcheur, application) est dans le coordinateur. La stratégie ne fait que le calcul de position cible à partir des données fournies.
+**Stateless** strategy — no internal state, all the orchestration logic (sensor reading, freshness, application) lives in the coordinator. The strategy only computes the target position from the supplied data.
 
 ```
-Coordinateur
-  ├── Résolution capteurs (explicites > zone HA)
-  ├── Vérification fraîcheur (sensor.last_updated > cover.last_changed)
-  ├── Agrégation (moyenne des capteurs frais)
-  ├── Appel LuxTargetStrategy.compute_position(data)
-  └── Switch applique la position
+Coordinator
+  ├── Sensor resolution (explicit > HA area)
+  ├── Freshness check (sensor.last_updated > cover.last_changed)
+  ├── Aggregation (average of the fresh sensors)
+  ├── Call LuxTargetStrategy.compute_position(data)
+  └── Switch applies the position
 ```
 
-## Configuration par fenêtre
+## Per-window configuration
 
-Ajout des champs suivants dans les options de fenêtre :
+Addition of the following fields in the window options:
 
-| Champ | Type | Défaut | Description |
+| Field | Type | Default | Description |
 |-------|------|--------|-------------|
-| `lux_sensors` | `list[str]` | `[]` | Liste d'entity_id de capteurs illuminance |
-| `lux_area_id` | `str` | `None` | ID de zone HA pour découverte automatique |
-| `lux_high` | `float` | `5000` | Seuil haut (lx) — au-dessus → on ferme |
-| `lux_low` | `float` | `3000` | Seuil bas (lx) — en-dessous → on ouvre |
-| `lux_step` | `int` | `10` | Pas d'ajustement (%) |
+| `lux_sensors` | `list[str]` | `[]` | List of entity_ids of illuminance sensors |
+| `lux_area_id` | `str` | `None` | HA area ID for automatic discovery |
+| `lux_high` | `float` | `5000` | High threshold (lx) — above → we close |
+| `lux_low` | `float` | `3000` | Low threshold (lx) — below → we open |
+| `lux_step` | `int` | `10` | Adjustment step (%) |
 
-### Résolution des capteurs
+### Sensor resolution
 
-1. Si `lux_sensors` est non-vide → on utilise cette liste explicitement
-2. Sinon si `lux_area_id` est défini → découverte via `entity_registry` : toutes les entités `sensor` avec `device_class == "illuminance"` dans cette zone
-3. Si aucun capteur trouvé → **WARNING**, position inchangée
+1. If `lux_sensors` is non-empty → that list is used explicitly
+2. Otherwise, if `lux_area_id` is defined → discovery via `entity_registry`: all `sensor` entities with `device_class == "illuminance"` in that area
+3. If no sensor is found → **WARNING**, position unchanged
 
-## Logique de régulation
+## Regulation logic
 
 ```
-Pour chaque cycle du coordinateur (fenêtre avec strategy == "lux_target") :
+For each coordinator cycle (window with strategy == "lux_target"):
 
-1. Résoudre la liste des capteurs
-2. Lire last_updated de chaque capteur
-3. Lire last_changed du cover
-4. Si TOUS les capteurs sont plus vieux que le dernier mouvement du cover :
-   → LOG "capteurs stale", position inchangée
-5. Si au moins UN capteur est plus récent que le mouvement :
-   → Agréger les valeurs des capteurs frais (moyenne)
-   → Appeler LuxTargetStrategy.compute_position()
-6. Si lux > lux_high  → position = max(0, current - lux_step)
-   Si lux < lux_low   → position = min(100, current + lux_step)
-   Sinon              → position inchangée (zone morte)
+1. Resolve the sensor list
+2. Read last_updated of each sensor
+3. Read last_changed of the cover
+4. If ALL sensors are older than the cover's last movement:
+   → LOG stale sensors, position unchanged
+5. If at least ONE sensor is more recent than the movement:
+   → Aggregate the values of the fresh sensors (average)
+   → Call LuxTargetStrategy.compute_position()
+6. If lux > lux_high  → position = max(0, current - lux_step)
+   If lux < lux_low   → position = min(100, current + lux_step)
+   Otherwise          → position unchanged (dead band)
 ```
 
-### Hystérésis
+### Hysteresis
 
-La zone morte entre `lux_low` et `lux_high` évite les oscillations. Une fois que la position entre dans cette zone, elle y reste tant que le lux ne dépasse pas les seuils.
+The dead band between `lux_low` and `lux_high` prevents oscillations. Once the position enters this band, it stays there as long as the lux does not cross the thresholds.
 
 ## Logging
 
-| Niveau | Événement |
+| Level | Event |
 |--------|-----------|
-| `DEBUG` | Capteurs découverts/résolus, valeurs lues par capteur, agrégation |
-| `INFO` | Changement de position décidé (ancienne → nouvelle, lux mesuré) |
-| `WARNING` | Aucun capteur trouvé, tous les capteurs sont stale, valeur aberrante |
+| `DEBUG` | Sensors discovered/resolved, values read per sensor, aggregation |
+| `INFO` | Position change decided (old → new, measured lux) |
+| `WARNING` | No sensor found, all sensors are stale, outlier value |
 
-## Implémentation
+## Implementation
 
-### Nouveaux fichiers / fichiers modifiés
+### New files / modified files
 
-| Fichier | Modification |
+| File | Modification |
 |---------|-------------|
-| `const.py` | Nouvelles constantes `CONF_LUX_*`, `DEFAULT_*` |
-| `strategies.py` | Nouvelle classe `LuxTargetStrategy` |
-| `coordinator.py` | Résolution capteurs, vérification fraîcheur, agrégation, appel stratégie |
-| `config_flow.py` | Bloc conditionnel lux dans l'OptionsFlow (si stratégie = "lux_target") |
-| `strings.json` | Labels pour les nouveaux champs |
-| `tests/test_strategies.py` | ~10 tests unitaires |
+| `const.py` | New constants `CONF_LUX_*`, `DEFAULT_*` |
+| `strategies.py` | New class `LuxTargetStrategy` |
+| `coordinator.py` | Sensor resolution, freshness check, aggregation, strategy call |
+| `config_flow.py` | Conditional lux block in the OptionsFlow (if strategy = "lux_target") |
+| `strings.json` | Labels for the new fields |
+| `tests/test_strategies.py` | ~10 unit tests |
 
-### Stratégie (pseudocode)
+### Strategy (pseudocode)
 
 ```python
 class LuxTargetStrategy(BaseStrategy):
@@ -108,22 +108,22 @@ class LuxTargetStrategy(BaseStrategy):
 
 ## Tests
 
-Cas unitaires pour `LuxTargetStrategy.compute_position` :
+Unit cases for `LuxTargetStrategy.compute_position`:
 
-1. `lux > high` → fermeture d'un pas (`cur - step`)
-2. `lux < low` → ouverture d'un pas (`cur + step`)
-3. `low <= lux <= high` → position inchangée
-4. `lux = None` → position inchangée
-5. Position déjà à 0, lux > high → reste à 0 (clamping)
-6. Position déjà à 100, lux < low → reste à 100 (clamping)
-7. lux == high (limite supérieure de la zone morte) → inchangé
-8. lux == low (limite inférieure de la zone morte) → inchangé
-9. step configurable (step=5, step=20)
-10. lux très au-dessus du seuil → un seul pas par cycle (pas d'accumulation)
+1. `lux > high` → close by one step (`cur - step`)
+2. `lux < low` → open by one step (`cur + step`)
+3. `low <= lux <= high` → position unchanged
+4. `lux = None` → position unchanged
+5. Position already at 0, lux > high → stays at 0 (clamping)
+6. Position already at 100, lux < low → stays at 100 (clamping)
+7. lux == high (upper edge of the dead band) → unchanged
+8. lux == low (lower edge of the dead band) → unchanged
+9. configurable step (step=5, step=20)
+10. lux far above the threshold → a single step per cycle (no accumulation)
 
-## Non-objectifs (volontairement exclus)
+## Non-goals (deliberately excluded)
 
-- Pas d'utilisation du modèle solaire (pilotage pur capteur)
-- Pas de PID ni de pas proportionnel
-- Pas de position de repli sur timeout capteur (on garde la position)
-- Pas de réactivation automatique après stale (le prochain cycle frais appliquera le pas)
+- No use of the solar model (pure sensor control)
+- No PID and no proportional step
+- No fallback position on sensor timeout (the position is kept)
+- No automatic reactivation after stale (the next fresh cycle will apply the step)

@@ -1,4 +1,4 @@
-"""Plateforme number pour les bornes min/max de position."""
+"""Number platform for the min/max position bounds."""
 
 from homeassistant.components.number import (
     NumberEntity,
@@ -56,7 +56,7 @@ async def async_setup_entry(
 
 
 class SunnyBasePositionNumber(CoordinatorEntity, NumberEntity):
-    """Classe de base pour les entités number de bornes."""
+    """Base class for the bound number entities."""
 
     _attr_has_entity_name = True
     _attr_native_min_value = 0
@@ -77,10 +77,10 @@ class SunnyBasePositionNumber(CoordinatorEntity, NumberEntity):
         self._window_name = window_name
         self._window_idx = window_idx
         self._window_id = window_id
-        # cover_entity capturé à la construction : l'index est valide à cet
-        # instant. Il sert ensuite à retrouver la fenêtre même si l'index
-        # positionnel devient obsolète (fenêtre ajoutée/supprimée entre deux
-        # écritures, cf. coordinator._window_key).
+        # cover_entity captured at construction: the index is valid at that
+        # instant. It is then used to find the window back even if the
+        # positional index becomes stale (window added/removed between two
+        # writes, cf. coordinator._window_key).
         self._cover_entity = ""
         _windows = coordinator.entry.options.get("windows", [])
         if 0 <= window_idx < len(_windows):
@@ -91,7 +91,7 @@ class SunnyBasePositionNumber(CoordinatorEntity, NumberEntity):
         self._attr_device_info = device_info
 
     def _resolve_window_index(self, windows: list[dict]) -> int | None:
-        """Index courant de la fenêtre : cover_entity → id → index positionnel."""
+        """Current window index: cover_entity → id → positional index."""
         if self._cover_entity:
             for i, w in enumerate(windows):
                 if w.get("cover_entity") == self._cover_entity:
@@ -119,7 +119,7 @@ class SunnyBasePositionNumber(CoordinatorEntity, NumberEntity):
         raise NotImplementedError
 
     async def async_set_native_value(self, value: float) -> None:
-        # round() et non int() : int() tronquait (25.6 → 25).
+        # round() and not int(): int() truncated (25.6 → 25).
         int_value = round(value)
         new_options = dict(self.coordinator.entry.options)
         windows = list(new_options.get("windows", []))
@@ -133,7 +133,7 @@ class SunnyBasePositionNumber(CoordinatorEntity, NumberEntity):
 
 
 class SunnyMinPositionNumber(SunnyBasePositionNumber):
-    """Entité number pour la position minimale désirée."""
+    """Number entity for the desired minimum position."""
 
     _attr_icon = "mdi:arrow-collapse-down"
 
@@ -158,7 +158,7 @@ class SunnyMinPositionNumber(SunnyBasePositionNumber):
 
 
 class SunnyMaxPositionNumber(SunnyBasePositionNumber):
-    """Entité number pour la position maximale désirée."""
+    """Number entity for the desired maximum position."""
 
     _attr_icon = "mdi:arrow-collapse-up"
 
@@ -183,7 +183,7 @@ class SunnyMaxPositionNumber(SunnyBasePositionNumber):
 
 
 class SunnyMaxIlluminationNumber(SunnyBasePositionNumber):
-    """Entité number pour le plafond d'ensoleillement (stratégie max_illumination)."""
+    """Number entity for the sunlight ceiling (max_illumination strategy)."""
 
     _attr_icon = "mdi:brightness-percent"
 

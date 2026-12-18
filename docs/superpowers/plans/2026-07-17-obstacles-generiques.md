@@ -1,26 +1,26 @@
-# Obstacles génériques 3D — Plan d'implémentation
+# Generic 3D obstacles — Implementation Plan
 
 > **For agentic workers:** REQUIRED SUB-SKILL: Use superpowers:subagent-driven-development (recommended) or superpowers:executing-plans to implement this plan task-by-task. Steps use checkbox (`- [ ]`) syntax for tracking.
 
-**Goal:** Remplacer le mur-écran unique (`screen_distance`/`screen_height`) par un système d'obstacles 3D génériques définis par 2 coins `(x1,y1,z1,x2,y2,z2)`.
+**Goal:** Replace the single screen wall (`screen_distance`/`screen_height`) with a system of generic 3D obstacles defined by 2 corners `(x1,y1,z1,x2,y2,z2)`.
 
-**Architecture:** Coordonnées locales fenêtre (x=gauche/droite, y=distance, z=hauteur). Discrétisation proportionnelle (100 pts/m) + intersection rayon-boîte (slab method). Migration auto `screen_distance>0` → obstacle frontal.
+**Architecture:** Window-local coordinates (x=left/right, y=distance, z=height). Proportional discretization (100 pts/m) + ray-box intersection (slab method). Auto migration `screen_distance>0` → frontal obstacle.
 
 **Tech Stack:** Python 3, Home Assistant custom_component, pytest
 
 ## Global Constraints
 
-- Langue : tout le code et les commentaires en français
-- Pas d'imports Home Assistant dans `solar_math.py` ni `strategies.py`
-- unique_id format : `{entry_id}_{window_id}_{window_name}_{suffix}` (jamais d'index positionnel)
-- Tests n'importent pas Home Assistant, utilisent `sys.path` hack
+- Language: all code and comments in French
+- No Home Assistant imports in `solar_math.py` or `strategies.py`
+- unique_id format: `{entry_id}_{window_id}_{window_name}_{suffix}` (never a positional index)
+- Tests do not import Home Assistant, they use a `sys.path` hack
 - `pytest.ini` active `asyncio_mode = auto`
-- Commit messages : concis, imperative, lowercase
-- Simulateur HTML ignoré pour cette PR
+- Commit messages: concise, imperative, lowercase
+- HTML simulator ignored for this PR
 
 ---
 
-### Task 1: Constantes — remplacer screen par obstacles
+### Task 1: Constants — replace screen with obstacles
 
 **Files:**
 - Modify: `custom_components/sunny/const.py`
@@ -28,9 +28,9 @@
 **Interfaces:**
 - Produces: `CONF_OBSTACLES`, `DEFAULT_OBSTACLES`, `CONF_OBSTACLE_X1`, `CONF_OBSTACLE_Y1`, `CONF_OBSTACLE_Z1`, `CONF_OBSTACLE_X2`, `CONF_OBSTACLE_Y2`, `CONF_OBSTACLE_Z2`, `DEFAULT_OBSTACLE_X1`-`Z2`
 
-- [ ] **Step 1: Remplacer les constantes dans const.py**
+- [ ] **Step 1: Replace the constants in const.py**
 
-Ouvrir `custom_components/sunny/const.py`. Supprimer les lignes contenant `CONF_SCREEN_DISTANCE`, `CONF_SCREEN_HEIGHT`, `DEFAULT_SCREEN_DISTANCE`, `DEFAULT_SCREEN_HEIGHT`. Ajouter à la place :
+Open `custom_components/sunny/const.py`. Delete the lines containing `CONF_SCREEN_DISTANCE`, `CONF_SCREEN_HEIGHT`, `DEFAULT_SCREEN_DISTANCE`, `DEFAULT_SCREEN_HEIGHT`. Add in their place:
 
 ```python
 CONF_OBSTACLES = "obstacles"
@@ -51,7 +51,7 @@ DEFAULT_OBSTACLE_Y2 = 1.0
 DEFAULT_OBSTACLE_Z2 = 1.0
 ```
 
-- [ ] **Step 2: Vérifier que le fichier est valide**
+- [ ] **Step 2: Verify that the file is valid**
 
 ```bash
 python3 -c "from custom_components.sunny import const; print(const.CONF_OBSTACLES)"
@@ -75,17 +75,17 @@ git commit -m "refactor: remplacer screen_distance/screen_height par obstacles d
 
 **Interfaces:**
 - Consumes: `CONF_OBSTACLES` (via coordinator, not direct import)
-- Produces: `_ray_box_intersect(px, py, pz, dx, dy, dz, obs) -> bool`, `compute_window(..., obstacles=[])`, result dict sans `y_ombre`/`screen_blocks_all`, avec `obstacles`
+- Produces: `_ray_box_intersect(px, py, pz, dx, dy, dz, obs) -> bool`, `compute_window(..., obstacles=[])`, result dict without `y_ombre`/`screen_blocks_all`, with `obstacles`
 
-- [ ] **Step 1: Adapter les tests existants — remplacer screen par obstacles**
+- [ ] **Step 1: Adapt the existing tests — replace screen with obstacles**
 
-Dans `tests/test_solar_math.py`, remplacer les 4 tests screen (`test_screen_blocks_all`, `test_screen_partial`, `test_screen_partial_visible`, `test_screen_blocks_upper_part`) par des versions obstacle. Ajouter les nouveaux tests obstacle.
+In `tests/test_solar_math.py`, replace the 4 screen tests (`test_screen_blocks_all`, `test_screen_partial`, `test_screen_partial_visible`, `test_screen_blocks_upper_part`) with obstacle versions. Add the new obstacle tests.
 
-Remplacer tout le bloc à partir de `test_screen_blocks_all` (ligne 159) jusqu'à `test_zero_area` (exclu) par :
+Replace the whole block from `test_screen_blocks_all` (line 159) up to `test_zero_area` (excluded) with:
 
 ```python
 def _frontal_obstacle(distance, height):
-    """Construit un obstacle frontal équivalent à l'ancien mur-écran."""
+    """Build a frontal obstacle equivalent to the former screen wall."""
     return {
         "x1": -10000, "y1": distance, "z1": 0,
         "x2": 10000,  "y2": distance + 0.001, "z2": height,
@@ -94,7 +94,7 @@ def _frontal_obstacle(distance, height):
 
 class TestObstacles:
     def test_no_obstacles_full_sun(self):
-        """Aucun obstacle, plein soleil."""
+        """No obstacles, full sun."""
         result = solar_math.compute_window(
             h=45, As=180, An=180, W=2, Hw=1.5, e=0,
             obstacles=[],
@@ -102,7 +102,7 @@ class TestObstacles:
         assert result["lit_pct"] == 100.0
 
     def test_frontal_blocks_all(self):
-        """Obstacle frontal qui bloque toute la fenêtre (équivalent screen_blocks_all)."""
+        """Frontal obstacle that blocks the whole window (equivalent to screen_blocks_all)."""
         result = solar_math.compute_window(
             h=5, As=180, An=180, W=2, Hw=1.5, e=0,
             obstacles=[_frontal_obstacle(5, 2)],
@@ -111,7 +111,7 @@ class TestObstacles:
         assert result["lit_pct"] == 0.0
 
     def test_frontal_partial(self):
-        """Obstacle frontal partiel (équivalent screen_partial)."""
+        """Partial frontal obstacle (equivalent to screen_partial)."""
         result = solar_math.compute_window(
             h=30, As=180, An=180, W=2, Hw=1.5, e=0,
             obstacles=[_frontal_obstacle(3, 2)],
@@ -120,7 +120,7 @@ class TestObstacles:
         assert 0 < result["lit_pct"] < 100
 
     def test_frontal_visible(self):
-        """Obstacle frontal bas, soleil haut : ne bloque pas (équivalent screen_partial_visible)."""
+        """Low frontal obstacle, high sun: does not block (equivalent to screen_partial_visible)."""
         result = solar_math.compute_window(
             h=60, As=180, An=180, W=2, Hw=1.5, e=0,
             obstacles=[_frontal_obstacle(3, 1)],
@@ -129,7 +129,7 @@ class TestObstacles:
         assert result["lit_pct"] == 100.0
 
     def test_frontal_upper_part(self):
-        """Obstacle frontal bloque la partie haute (équivalent screen_blocks_upper_part)."""
+        """Frontal obstacle blocks the upper part (equivalent to screen_blocks_upper_part)."""
         result = solar_math.compute_window(
             h=30, As=180, An=180, W=2, Hw=1.5, e=0,
             obstacles=[_frontal_obstacle(2, 1.5)],
@@ -138,7 +138,7 @@ class TestObstacles:
         assert 0 < result["lit_pct"] < 100
 
     def test_lateral_wing_left_gamma_negative(self):
-        """Aile à gauche, soleil à gauche (γ < 0) : ombre partielle."""
+        """Wing on the left, sun on the left (γ < 0): partial shadow."""
         result = solar_math.compute_window(
             h=45, As=150, An=180,  # gamma = -30
             W=2, Hw=1.5, e=0,
@@ -151,7 +151,7 @@ class TestObstacles:
         assert 0 < result["lit_pct"] < 100
 
     def test_lateral_wing_left_gamma_positive(self):
-        """Aile à gauche, soleil à droite (γ > 0) : pas d'ombre."""
+        """Wing on the left, sun on the right (γ > 0): no shadow."""
         result = solar_math.compute_window(
             h=45, As=210, An=180,  # gamma = +30
             W=2, Hw=1.5, e=0,
@@ -164,7 +164,7 @@ class TestObstacles:
         assert result["lit_pct"] == 100.0
 
     def test_lateral_wing_right_gamma_positive(self):
-        """Aile à droite, soleil à droite (γ > 0) : ombre partielle."""
+        """Wing on the right, sun on the right (γ > 0): partial shadow."""
         result = solar_math.compute_window(
             h=45, As=210, An=180,  # gamma = +30
             W=2, Hw=1.5, e=0,
@@ -177,9 +177,9 @@ class TestObstacles:
         assert 0 < result["lit_pct"] < 100
 
     def test_multiple_obstacles_combined(self):
-        """Mur frontal + aile latérale : ombres cumulées."""
+        """Frontal wall + lateral wing: cumulative shadows."""
         result = solar_math.compute_window(
-            h=15, As=150, An=180,  # gamma = -30, soleil bas à gauche
+            h=15, As=150, An=180,  # gamma = -30, low sun on the left
             W=2, Hw=1.5, e=0,
             obstacles=[
                 _frontal_obstacle(4, 2),
@@ -190,14 +190,14 @@ class TestObstacles:
         assert 0 < result["lit_pct"] < 100
 
     def test_obstacle_discretization_proportional(self):
-        """Vérifie que la grille s'adapte à la taille de la fenêtre."""
-        # Grande fenêtre : 4m × 3m → 400 × 300 points
+        """Check that the grid adapts to the window size."""
+        # Large window: 4m × 3m → 400 × 300 points
         result_big = solar_math.compute_window(
             h=45, As=180, An=180, W=4, Hw=3, e=0,
             obstacles=[],
         )
         assert approx(result_big["lit_pct"]) == 100.0
-        # Petite fenêtre : doit aussi fonctionner
+        # Small window: must also work
         result_small = solar_math.compute_window(
             h=45, As=180, An=180, W=0.5, Hw=0.4, e=0,
             obstacles=[],
@@ -205,16 +205,16 @@ class TestObstacles:
         assert approx(result_small["lit_pct"]) == 100.0
 ```
 
-- [ ] **Step 2: Lancer les tests — doivent échouer**
+- [ ] **Step 2: Run the tests — they must fail**
 
 ```bash
 python3 -m pytest tests/test_solar_math.py::TestObstacles -v
 ```
 Expected: FAIL — `obstacles` parameter not accepted, or `D`/`Hm` removed but tests reference them
 
-- [ ] **Step 3: Implémenter `_ray_box_intersect` dans solar_math.py**
+- [ ] **Step 3: Implement `_ray_box_intersect` in solar_math.py**
 
-Ajouter après la fonction `horizon_dip` :
+Add after the `horizon_dip` function:
 
 ```python
 def _ray_box_intersect(
@@ -222,10 +222,10 @@ def _ray_box_intersect(
     dx: float, dy: float, dz: float,
     obs: dict,
 ) -> bool:
-    """Intersection rayon-boîte alignée (slab method).
+    """Axis-aligned ray-box intersection (slab method).
 
-    Retourne True si le rayon partant de (px, py, pz) dans la direction
-    (dx, dy, dz) intersecte la boîte définie par l'obstacle.
+    Returns True if the ray starting at (px, py, pz) in the direction
+    (dx, dy, dz) intersects the box defined by the obstacle.
     """
     xmin = min(obs["x1"], obs["x2"])
     xmax = max(obs["x1"], obs["x2"])
@@ -267,9 +267,9 @@ def _ray_box_intersect(
     return t_near < t_far and t_far > 0.0
 ```
 
-- [ ] **Step 4: Remplacer `compute_window` — nouvelle signature + logique obstacles**
+- [ ] **Step 4: Replace `compute_window` — new signature + obstacle logic**
 
-Remplacer la fonction `compute_window` (lignes 24-102) :
+Replace the `compute_window` function (lines 24-102):
 
 ```python
 def compute_window(
@@ -330,12 +330,12 @@ def compute_window(
         "d_vert": d_vert,
     })
 
-    # Discrétisation proportionnelle à la taille de la fenêtre
+    # Discretization proportional to the window size
     R = 100  # pts/m
     nx = max(1, int(W * R))
     nz = max(1, int(Hw * R))
 
-    # Direction du rayon vers le soleil depuis l'origine (0,0,0)
+    # Ray direction toward the sun from the origin (0,0,0)
     dir_x = math.sin(g_rad) * math.cos(h_rad)
     dir_y = math.cos(g_rad) * math.cos(h_rad)
     dir_z = math.sin(h_rad)
@@ -345,7 +345,7 @@ def compute_window(
         x_w = (ix + 0.5) * W / nx
         for iz in range(nz):
             z_w = (iz + 0.5) * Hw / nz
-            # Ombre d'embrasure
+            # Reveal shadow
             if x_w < d_lat or x_w > W - d_lat:
                 continue
             if z_w > Hw - d_vert:
@@ -372,18 +372,18 @@ def compute_window(
     return result
 ```
 
-- [ ] **Step 5: Mettre à jour les autres tests qui appellent `compute_window`**
+- [ ] **Step 5: Update the other tests that call `compute_window`**
 
-Les appels existants dans `TestComputeWindow` n'utilisent pas `D`/`Hm` (tests `behind`, `full_sun`, `wall_shadow`, etc.) — ils passent les arguments positionnels. Comme on a retiré `D` et `Hm`, ces appels fonctionnent toujours (les paramètres supprimés étaient après `e` avec valeurs par défaut).
+The existing calls in `TestComputeWindow` do not use `D`/`Hm` (tests `behind`, `full_sun`, `wall_shadow`, etc.) — they pass positional arguments. Since `D` and `Hm` were removed, these calls still work (the removed parameters came after `e` with default values).
 
-Vérifier que `test_zero_area` passe toujours (appel sans `D`/`Hm`).
+Check that `test_zero_area` still passes (call without `D`/`Hm`).
 
-- [ ] **Step 6: Lancer tous les tests solar_math**
+- [ ] **Step 6: Run all solar_math tests**
 
 ```bash
 python3 -m pytest tests/test_solar_math.py -v
 ```
-Expected: tous les tests PASS (~18 + ~9 nouveaux = 27 tests)
+Expected: all tests PASS (~18 + ~9 new = 27 tests)
 
 - [ ] **Step 7: Commit**
 
@@ -394,7 +394,7 @@ git commit -m "feat: remplacer mur-écran par obstacles 3D dans solar_math"
 
 ---
 
-### Task 3: Stratégies — shadow mask + _block_all_position
+### Task 3: Strategies — shadow mask + _block_all_position
 
 **Files:**
 - Modify: `custom_components/sunny/strategies.py`
@@ -404,18 +404,18 @@ git commit -m "feat: remplacer mur-écran par obstacles 3D dans solar_math"
 - Consumes: `_ray_box_intersect` from `solar_math`, `compute_window` result dict with `obstacles`
 - Produces: `_build_shadow_mask(data)`, `_lit_at_cover_position(data, cover_pos)` updated, `_block_all_position(data)`, `search_cover_position` updated
 
-- [ ] **Step 1: Adapter les tests strategies**
+- [ ] **Step 1: Adapt the strategies tests**
 
-Dans `tests/test_strategies.py`, il faut :
-1. Remplacer `screen_blocks_all` par `lit_pct: 0` dans les fixtures et tests
-2. Remplacer `y_ombre` par des obstacles équivalents dans les données de test
-3. Supprimer `_no_sun_data` (redondante) ou l'adapter
+In `tests/test_strategies.py`, you must:
+1. Replace `screen_blocks_all` with `lit_pct: 0` in the fixtures and tests
+2. Replace `y_ombre` with equivalent obstacles in the test data
+3. Delete `_no_sun_data` (redundant) or adapt it
 
-Remplacer les fixtures en haut du fichier (lignes 14-34) :
+Replace the fixtures at the top of the file (lines 14-34):
 
 ```python
 def _full_sun_data(**kw) -> dict:
-    """Données de base avec plein soleil (aucun obstacle)."""
+    """Base data with full sun (no obstacle)."""
     data = {
         "behind": False,
         "lit_pct": 100.0,
@@ -433,8 +433,8 @@ def _full_sun_data(**kw) -> dict:
     return data
 ```
 
-Adapter les tests `TestLitAtCoverPosition` :
-- `test_screen_blocks_all` (ligne 45-48) → remplacer `screen_blocks_all` par `lit_pct: 0` :
+Adapt the `TestLitAtCoverPosition` tests:
+- `test_screen_blocks_all` (lines 45-48) → replace `screen_blocks_all` with `lit_pct: 0`:
 
 ```python
     def test_all_shadowed(self):
@@ -443,7 +443,7 @@ Adapter les tests `TestLitAtCoverPosition` :
         ) == 0.0
 ```
 
-- `test_full_sun_with_wall_shadow` (ligne 83-92) → remplacer par version obstacles :
+- `test_full_sun_with_wall_shadow` (lines 83-92) → replace with an obstacles version:
 
 ```python
     def test_full_sun_with_wall_shadow(self):
@@ -452,11 +452,11 @@ Adapter les tests `TestLitAtCoverPosition` :
         assert lit == 64.0
 ```
 
-- `test_screen_partial_shadow` (ligne 94-99) → remplacer par obstacle frontal :
+- `test_screen_partial_shadow` (lines 94-99) → replace with a frontal obstacle:
 
 ```python
     def test_obstacle_partial_shadow(self):
-        """Obstacle frontal crée une ombre partielle, store ouvert."""
+        """Frontal obstacle creates a partial shadow, blind open."""
         data = _full_sun_data(
             solar_altitude=30,
             gamma=0.0,
@@ -469,8 +469,8 @@ Adapter les tests `TestLitAtCoverPosition` :
         assert lit < 100
 ```
 
-Adapter les tests `TestSearchCoverPosition` :
-- `test_screen_blocks_all` (ligne 117-120) → remplacer par `lit_pct: 0` :
+Adapt the `TestSearchCoverPosition` tests:
+- `test_screen_blocks_all` (lines 117-120) → replace with `lit_pct: 0`:
 
 ```python
     def test_all_shadowed(self):
@@ -479,8 +479,8 @@ Adapter les tests `TestSearchCoverPosition` :
         ) == 100
 ```
 
-Adapter les tests `TestBlockAllStrategy` :
-- `test_screen_blocks` (ligne 180-183) → remplacer par `lit_pct: 0` :
+Adapt the `TestBlockAllStrategy` tests:
+- `test_screen_blocks` (lines 180-183) → replace with `lit_pct: 0`:
 
 ```python
     def test_all_shadowed(self):
@@ -489,9 +489,9 @@ Adapter les tests `TestBlockAllStrategy` :
         assert pos == 100
 ```
 
-- `test_no_lit` (ligne 185-188) → garder, déjà correct (`_no_sun_data` returnne `lit_pct=0`)
+- `test_no_lit` (lines 185-188) → keep, already correct (`_no_sun_data` returns `lit_pct=0`)
 
-- `test_full_sun` (ligne 190-194) → adapter, `y_ombre` n'existe plus. Avec `_block_all_position`, sans obstacle, le point lit le plus bas est à z=0 → pos=0 :
+- `test_full_sun` (lines 190-194) → adapt, `y_ombre` no longer exists. With `_block_all_position`, without an obstacle, the lowest lit point is at z=0 → pos=0:
 
 ```python
     def test_full_sun(self):
@@ -500,7 +500,7 @@ Adapter les tests `TestBlockAllStrategy` :
         assert pos == 0
 ```
 
-- `test_partial_sun` (ligne 196-199) → remplacer `y_ombre=0.5` par un obstacle qui crée une ombre équivalente. Un obstacle frontal à distance 2, hauteur 1.5, avec soleil à 30° donne y_ombre similaire. Mais le `_block_all_position` va utiliser la grille réelle. On peut tester avec un obstacle frontal concret :
+- `test_partial_sun` (lines 196-199) → replace `y_ombre=0.5` with an obstacle that creates an equivalent shadow. A frontal obstacle at distance 2, height 1.5, with the sun at 30° gives a similar y_ombre. But `_block_all_position` will use the real grid. We can test with a concrete frontal obstacle:
 
 ```python
     def test_partial_sun(self):
@@ -513,12 +513,12 @@ Adapter les tests `TestBlockAllStrategy` :
             }],
         )
         pos = s.compute_position(data)
-        assert 0 <= pos <= 100  # position intermédiaire
+        assert 0 <= pos <= 100  # intermediate position
 ```
 
-Adapter les tests `TestTemperatureGuardStrategy` :
-- `test_hot_and_sunny` (ligne 265-270) → le test attend `pos == 0` (y_ombre=0). Sans obstacle, _block_all_position retourne 0 (plein soleil). Garder l'assert `pos == 0`.
-- `test_hot_with_screen` (ligne 299-303) → remplacer `y_ombre=0.6` par obstacle :
+Adapt the `TestTemperatureGuardStrategy` tests:
+- `test_hot_and_sunny` (lines 265-270) → the test expects `pos == 0` (y_ombre=0). Without an obstacle, _block_all_position returns 0 (full sun). Keep the `pos == 0` assertion.
+- `test_hot_with_screen` (lines 299-303) → replace `y_ombre=0.6` with an obstacle:
 
 ```python
     def test_hot_with_obstacle(self):
@@ -535,16 +535,16 @@ Adapter les tests `TestTemperatureGuardStrategy` :
         assert 0 <= pos <= 100
 ```
 
-- [ ] **Step 2: Lancer les tests strategies — doivent échouer**
+- [ ] **Step 2: Run the strategies tests — they must fail**
 
 ```bash
 python3 -m pytest tests/test_strategies.py -v
 ```
-Expected: certains FAIL — `_block_all_position` pas encore défini, import manquant
+Expected: some FAIL — `_block_all_position` not yet defined, missing import
 
-- [ ] **Step 3: Implémenter `_build_shadow_mask` et `_block_all_position` dans strategies.py**
+- [ ] **Step 3: Implement `_build_shadow_mask` and `_block_all_position` in strategies.py**
 
-Ajouter l'import en haut de `strategies.py` :
+Add the import at the top of `strategies.py`:
 
 ```python
 import math
@@ -555,16 +555,16 @@ except ImportError:
     from solar_math import _ray_box_intersect
 ```
 
-Note : le try/except gère à la fois le contexte package HA (`from .solar_math`)
-et le contexte standalone des tests (`from solar_math` via `sys.path`).
+Note: the try/except handles both the HA package context (`from .solar_math`)
+and the standalone test context (`from solar_math` via `sys.path`).
 
-Ajouter après la fonction `_lit_at_cover_position` (avant `search_cover_position`) :
+Add after the `_lit_at_cover_position` function (before `search_cover_position`):
 
 ```python
 def _build_shadow_mask(data: dict) -> list[list[bool]]:
-    """Construit un masque booléen nx × nz : True = non ombré.
+    """Build an nx × nz boolean mask: True = not shadowed.
 
-    Combine les ombres d'embrasure (d_lat, d_vert) et les obstacles 3D.
+    Combines the reveal shadows (d_lat, d_vert) and the 3D obstacles.
     """
     W = data.get("window_width", 1.0)
     Hw = data.get("window_height", 1.0)
@@ -606,10 +606,10 @@ def _build_shadow_mask(data: dict) -> list[list[bool]]:
 
 
 def _block_all_position(data: dict) -> int:
-    """Trouve la position du store qui bloque tout soleil direct.
+    """Find the blind position that blocks all direct sunlight.
 
-    Parcourt la grille de bas en haut et retourne la position où le bas
-    du store couvre tous les points non ombrés.
+    Scans the grid from bottom to top and returns the position where the bottom
+    of the blind covers all the non-shadowed points.
     """
     if data.get("behind") or data.get("lit_pct", 0) == 0:
         return 100
@@ -631,16 +631,16 @@ def _block_all_position(data: dict) -> int:
     return 100
 ```
 
-- [ ] **Step 4: Remplacer `_lit_at_cover_position` — version grille**
+- [ ] **Step 4: Replace `_lit_at_cover_position` — grid version**
 
-Remplacer la fonction `_lit_at_cover_position` (lignes 17-72) :
+Replace the `_lit_at_cover_position` function (lines 17-72):
 
 ```python
 def _lit_at_cover_position(data: dict, cover_pos: float) -> float:
-    """Calcule le pourcentage d'éclairement si le store est à cover_pos %.
+    """Compute the lit percentage if the blind is at cover_pos %.
 
-    Utilise un masque d'ombre pré-calculé (ombres d'embrasure + obstacles 3D)
-    et applique le modèle store (tilt / levée) par-dessus.
+    Uses a precomputed shadow mask (reveal shadows + 3D obstacles)
+    and applies the blind model (tilt / lift) on top of it.
     """
     Hw = data.get("window_height", 1.0)
     W = data.get("window_width", 1.0)
@@ -660,13 +660,13 @@ def _lit_at_cover_position(data: dict, cover_pos: float) -> float:
     nz_check = max(1, int(Hw * R))
     cell_area = area / (nx * nz_check)
 
-    # Position du bas du store (depuis le haut)
+    # Blind bottom position (from the top)
     if tilt_threshold <= 0 or tilt_threshold >= 100:
         y_cover = Hw * (1.0 - cover_pos / 100.0)
     else:
         y_cover = Hw * (1.0 - cover_pos / 100.0)
 
-    # Hauteur du store depuis le bas : Hw - y_cover
+    # Blind height from the bottom: Hw - y_cover
     store_bottom_from_bottom = Hw - y_cover
 
     lit_area = 0.0
@@ -691,44 +691,44 @@ def _lit_at_cover_position(data: dict, cover_pos: float) -> float:
     return (lit_area / area * 100.0) if area > 0 else 0.0
 ```
 
-- [ ] **Step 5: Mettre à jour `search_cover_position` — remplacer screen_blocks_all**
+- [ ] **Step 5: Update `search_cover_position` — replace screen_blocks_all**
 
-Dans `search_cover_position`, ligne 78, remplacer :
+In `search_cover_position`, line 78, replace:
 
 ```python
 if data.get("behind") or data.get("screen_blocks_all") or data.get("lit_pct", 0) == 0:
 ```
 
-par :
+with:
 
 ```python
 if data.get("behind") or data.get("lit_pct", 0) == 0:
 ```
 
-- [ ] **Step 6: Mettre à jour `BlockAllStrategy.compute_position`**
+- [ ] **Step 6: Update `BlockAllStrategy.compute_position`**
 
-Remplacer le corps de `compute_position` (lignes 122-133) :
+Replace the body of `compute_position` (lines 122-133):
 
 ```python
     def compute_position(self, data: dict) -> int:
         return _block_all_position(data)
 ```
 
-- [ ] **Step 7: Mettre à jour `TemperatureGuardStrategy.compute_position`**
+- [ ] **Step 7: Update `TemperatureGuardStrategy.compute_position`**
 
-Remplacer le bloc `if temp is not None...` (lignes 193-198) :
+Replace the `if temp is not None...` block (lines 193-198):
 
 ```python
         if temp is not None and temp >= temp_threshold and lit_pct >= lit_threshold:
             return _block_all_position(data)
 ```
 
-- [ ] **Step 8: Lancer tous les tests**
+- [ ] **Step 8: Run all tests**
 
 ```bash
 python3 -m pytest tests/ -v
 ```
-Expected: tous les 170 tests PASS
+Expected: all 170 tests PASS
 
 - [ ] **Step 9: Commit**
 
@@ -749,11 +749,11 @@ git commit -m "feat: adapter les stratégies au modèle obstacles 3D"
 
 **Interfaces:**
 - Consumes: `compute_window(obstacles=...)`, `CONF_OBSTACLES`
-- Produces: data dict with `obstacles` key, sensor attributes sans `screen_blocks_all`, migration function
+- Produces: data dict with `obstacles` key, sensor attributes without `screen_blocks_all`, migration function
 
-- [ ] **Step 1: Mettre à jour coordinator.py**
+- [ ] **Step 1: Update coordinator.py**
 
-Remplacer les lignes 82-93 dans `_async_update_data` :
+Replace lines 82-93 in `_async_update_data`:
 
 ```python
             obstacles = win.get("obstacles", [])
@@ -769,27 +769,27 @@ Remplacer les lignes 82-93 dans `_async_update_data` :
                 )
 ```
 
-Supprimer les lignes `sd = win.get("screen_distance", 0.0)` et `sh = win.get("screen_height", 1.0)`.
+Delete the lines `sd = win.get("screen_distance", 0.0)` and `sh = win.get("screen_height", 1.0)`.
 
-- [ ] **Step 2: Mettre à jour sensor.py — retirer screen_blocks_all**
+- [ ] **Step 2: Update sensor.py — remove screen_blocks_all**
 
-Ligne 207, remplacer :
+Line 207, replace:
 
 ```python
             "screen_blocks_all": data.get("screen_blocks_all"),
 ```
 
-par rien (supprimer la ligne).
+with nothing (delete the line).
 
-- [ ] **Step 3: Ajouter la migration dans __init__.py**
+- [ ] **Step 3: Add the migration in __init__.py**
 
-Après `_migrate_window_ids` (ligne 43), ajouter :
+After `_migrate_window_ids` (line 43), add:
 
 ```python
 def _migrate_screen_to_obstacles(entry: ConfigEntry) -> dict | None:
-    """Convertit screen_distance > 0 en obstacle frontal.
+    """Convert screen_distance > 0 into a frontal obstacle.
 
-    Retourne les nouvelles options si une migration a eu lieu, None sinon.
+    Returns the new options if a migration took place, None otherwise.
     """
     windows = list(entry.options.get("windows", []))
     migrated = False
@@ -818,7 +818,7 @@ def _migrate_screen_to_obstacles(entry: ConfigEntry) -> dict | None:
     return new_options
 ```
 
-Dans `async_setup_entry` (ligne 46-50), après l'appel à `_migrate_window_ids`, ajouter :
+In `async_setup_entry` (lines 46-50), after the call to `_migrate_window_ids`, add:
 
 ```python
     new_options = _migrate_screen_to_obstacles(entry)
@@ -827,11 +827,11 @@ Dans `async_setup_entry` (ligne 46-50), après l'appel à `_migrate_window_ids`,
         hass.config_entries.async_update_entry(entry, options=new_options)
 ```
 
-- [ ] **Step 4: Mettre à jour strings.json**
+- [ ] **Step 4: Update strings.json**
 
-Supprimer les lignes contenant `screen_distance` et `screen_height` (lignes 25-26, 69-70, 91-92).
+Delete the lines containing `screen_distance` and `screen_height` (lines 25-26, 69-70, 91-92).
 
-Ajouter dans `"step"` après la dernière étape existante :
+Add in `"step"` after the last existing step:
 
 ```json
       "obstacles": {
@@ -847,13 +847,13 @@ Ajouter dans `"step"` après la dernière étape existante :
       }
 ```
 
-Ajouter dans `"selector"` → `"action"` → `"options"` :
+Add in `"selector"` → `"action"` → `"options"`:
 
 ```json
         "obstacles": "Gérer les obstacles"
 ```
 
-- [ ] **Step 5: Lancer les tests**
+- [ ] **Step 5: Run the tests**
 
 ```bash
 python3 -m pytest tests/ -v
@@ -869,7 +869,7 @@ git commit -m "feat: coordonnateur, capteurs, migration et traductions pour obst
 
 ---
 
-### Task 5: Config flow — retirer screen + ajouter gestion obstacles
+### Task 5: Config flow — remove screen + add obstacle management
 
 **Files:**
 - Modify: `custom_components/sunny/config_flow.py`
@@ -878,9 +878,9 @@ git commit -m "feat: coordonnateur, capteurs, migration et traductions pour obst
 - Consumes: `CONF_OBSTACLES`, `CONF_OBSTACLE_X1`-`Z2`, `DEFAULT_OBSTACLE_X1`-`Z2`
 - Produces: `async_step_obstacles`, `async_step_add_obstacle`, `async_step_edit_obstacle`
 
-- [ ] **Step 1: Mettre à jour les imports**
+- [ ] **Step 1: Update the imports**
 
-Remplacer les imports `CONF_SCREEN_DISTANCE`, `CONF_SCREEN_HEIGHT`, `DEFAULT_SCREEN_DISTANCE`, `DEFAULT_SCREEN_HEIGHT` par les constantes obstacles :
+Replace the imports `CONF_SCREEN_DISTANCE`, `CONF_SCREEN_HEIGHT`, `DEFAULT_SCREEN_DISTANCE`, `DEFAULT_SCREEN_HEIGHT` with the obstacle constants:
 
 ```python
 from .const import (
@@ -902,15 +902,15 @@ from .const import (
 )
 ```
 
-- [ ] **Step 2: Retirer les champs screen de `_build_window_schema`**
+- [ ] **Step 2: Remove the screen fields from `_build_window_schema`**
 
-Supprimer les lignes 104-107 (champs `CONF_SCREEN_DISTANCE` et `CONF_SCREEN_HEIGHT`).
+Delete lines 104-107 (the `CONF_SCREEN_DISTANCE` and `CONF_SCREEN_HEIGHT` fields).
 
-Et retirer `DEFAULT_SCREEN_DISTANCE`, `DEFAULT_SCREEN_HEIGHT` de la liste d'imports si pas déjà fait.
+And remove `DEFAULT_SCREEN_DISTANCE`, `DEFAULT_SCREEN_HEIGHT` from the import list if not already done.
 
-- [ ] **Step 3: Ajouter l'action `obstacles` dans `async_step_init`**
+- [ ] **Step 3: Add the `obstacles` action in `async_step_init`**
 
-Dans `async_step_init`, après le `elif action == "position_threshold":` (ligne 289), ajouter :
+In `async_step_init`, after the `elif action == "position_threshold":` (line 289), add:
 
 ```python
             elif action == "obstacles" and window_name is not None:
@@ -918,15 +918,15 @@ Dans `async_step_init`, après le `elif action == "position_threshold":` (ligne 
                 return await self.async_step_obstacles()
 ```
 
-Dans la construction du schéma (lignes 300-303), ajouter `"obstacles"` à la liste `vol.In` :
+In the schema construction (lines 300-303), add `"obstacles"` to the `vol.In` list:
 
 ```python
             vol.Required("action"): vol.In(["edit", "delete", "add", "weather", "refresh", "position_threshold", "obstacles", "done"]),
 ```
 
-- [ ] **Step 4: Ajouter `_build_obstacle_schema`**
+- [ ] **Step 4: Add `_build_obstacle_schema`**
 
-Ajouter une fonction helper avant la classe `SunnyOptionsFlow` :
+Add a helper function before the `SunnyOptionsFlow` class:
 
 ```python
 def _build_obstacle_schema(defaults: dict[str, Any] | None = None) -> vol.Schema:
@@ -948,13 +948,13 @@ def _build_obstacle_schema(defaults: dict[str, Any] | None = None) -> vol.Schema
     })
 ```
 
-- [ ] **Step 5: Ajouter les steps obstacles dans `SunnyOptionsFlow`**
+- [ ] **Step 5: Add the obstacle steps in `SunnyOptionsFlow`**
 
-Ajouter ces méthodes dans `SunnyOptionsFlow` :
+Add these methods in `SunnyOptionsFlow`:
 
 ```python
     async def async_step_obstacles(self, user_input: dict[str, Any] | None = None):
-        """Liste des obstacles d'une fenêtre avec actions ajouter/modifier/supprimer."""
+        """List of a window's obstacles with add/edit/delete actions."""
         if user_input is not None:
             action = user_input.get("action")
             if action == "add":
@@ -962,7 +962,7 @@ Ajouter ces méthodes dans `SunnyOptionsFlow` :
             elif action == "back":
                 return await self.async_step_init()
             elif action is not None:
-                # "edit_N" ou "delete_N"
+                # "edit_N" or "delete_N"
                 parts = action.split("_", 1)
                 if len(parts) == 2:
                     idx = int(parts[1])
@@ -1003,7 +1003,7 @@ Ajouter ces méthodes dans `SunnyOptionsFlow` :
         return self.async_show_form(step_id="obstacles", data_schema=schema)
 
     async def async_step_add_obstacle(self, user_input: dict[str, Any] | None = None):
-        """Formulaire d'ajout d'un obstacle."""
+        """Obstacle add form."""
         if user_input is not None:
             windows = self.data.get(CONF_WINDOWS, [])
             if self._editing is not None and self._editing < len(windows):
@@ -1028,7 +1028,7 @@ Ajouter ces méthodes dans `SunnyOptionsFlow` :
         )
 
     async def async_step_edit_obstacle(self, user_input: dict[str, Any] | None = None):
-        """Formulaire d'édition d'un obstacle existant."""
+        """Form for editing an existing obstacle."""
         if user_input is not None:
             windows = self.data.get(CONF_WINDOWS, [])
             if self._editing is not None and self._editing < len(windows):
@@ -1064,20 +1064,20 @@ Ajouter ces méthodes dans `SunnyOptionsFlow` :
         )
 ```
 
-- [ ] **Step 6: Ajouter `_obstacle_editing` dans `__init__`**
+- [ ] **Step 6: Add `_obstacle_editing` in `__init__`**
 
-Dans `SunnyOptionsFlow.__init__`, après `self._editing: int | None = None`, ajouter :
+In `SunnyOptionsFlow.__init__`, after `self._editing: int | None = None`, add:
 
 ```python
         self._obstacle_editing: int = -1
 ```
 
-- [ ] **Step 7: Lancer les tests**
+- [ ] **Step 7: Run the tests**
 
 ```bash
 python3 -m pytest tests/ -v
 ```
-Expected: 170 tests PASS (les tests n'importent pas HA, donc pas de tests config_flow)
+Expected: 170 tests PASS (the tests do not import HA, so no config_flow tests)
 
 - [ ] **Step 8: Commit**
 
@@ -1088,23 +1088,23 @@ git commit -m "feat: gestion des obstacles dans le config flow"
 
 ---
 
-### Task 6: Vérification finale
+### Task 6: Final verification
 
-- [ ] **Step 1: Lancer tous les tests**
+- [ ] **Step 1: Run all tests**
 
 ```bash
 python3 -m pytest tests/ -v
 ```
-Expected: tous les 170 tests PASS
+Expected: all 170 tests PASS
 
-- [ ] **Step 2: Vérifier qu'il n'y a plus de références à screen_distance/screen_height/y_ombre/screen_blocks_all**
+- [ ] **Step 2: Verify that there are no more references to screen_distance/screen_height/y_ombre/screen_blocks_all**
 
 ```bash
 grep -rn "screen_distance\|screen_height\|screen_blocks_all\|y_ombre" custom_components/sunny/
 ```
-Expected: aucune occurrence (sauf peut-être dans la migration de __init__.py qui référence explicitement les anciens champs pour les convertir)
+Expected: no occurrences (except perhaps in the __init__.py migration which explicitly references the old fields to convert them)
 
-- [ ] **Step 3: Commit final si nécessaire**
+- [ ] **Step 3: Final commit if necessary**
 
 ```bash
 git add -A && git diff --cached --stat

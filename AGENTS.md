@@ -2,7 +2,7 @@
 
 ## Language
 
-All code, comments, and UI strings are in **French**. Documentation (`README.md`, this file) is in **English**. Commit messages can be in French or English.
+Code comments and documentation are in **English**. User-facing UI strings (`strings.json`, `services.yaml`, entity display names, the simulator's interface) are in **French**. Commit messages can be in French or English.
 
 ## Project purpose
 

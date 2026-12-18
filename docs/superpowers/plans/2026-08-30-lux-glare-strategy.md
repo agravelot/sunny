@@ -1,36 +1,36 @@
-# Plan d'implémentation — Stratégie `lux_target_glare`
+# Implementation Plan — `lux_target_glare` strategy
 
 > **For agentic workers:** REQUIRED SUB-SKILL: Use superpowers:subagent-driven-development (recommended) or superpowers:executing-plans to implement this plan task-by-task. Steps use checkbox (`- [ ]`) syntax for tracking.
 
-**Goal :** Ajouter une stratégie lux anti-éblouissement : ouvrir en priorité les fenêtres sans soleil direct, fermer en priorité les fenêtres ensoleillées, au sein des groupes de fenêtres partageant un capteur lux.
+**Goal:** Add an anti-glare lux strategy: open first the windows without direct sunlight, close first the sunny windows, within the groups of windows sharing a lux sensor.
 
-**Architecture :** Nouvelle classe `LuxTargetGlareStrategy` pure dans `strategies.py` (reçoit des flags `can_open`/`can_close`), helper pur `compute_glare_flags` (tiering + saturation), regroupement par capteurs résolus partagés dans le coordinator (`_merge_sensor_groups` + `_apply_lux_glare` en passe 2 de `_async_update_data`), refactor extraction `_resolve_lux_context` préservant le comportement de `lux_target`.
+**Architecture:** New pure `LuxTargetGlareStrategy` class in `strategies.py` (receives `can_open`/`can_close` flags), pure helper `compute_glare_flags` (tiering + saturation), grouping by shared resolved sensors in the coordinator (`_merge_sensor_groups` + `_apply_lux_glare` in pass 2 of `_async_update_data`), extraction refactor `_resolve_lux_context` preserving the behavior of `lux_target`.
 
-**Tech Stack :** Python 3, pytest (aucun import homeassistant dans les tests ; mocks HA pour coordinator).
+**Tech Stack:** Python 3, pytest (no homeassistant imports in the tests; HA mocks for the coordinator).
 
 ## Global Constraints
 
-- Tout le code, commentaires et labels en **français**
-- `strategies.py` ne doit **aucun** import `homeassistant.*` (tests l'importent directement)
-- Tests : import direct via hack `sys.path` (convention existante des fichiers de tests)
-- Commande de vérification : `python3 -m pytest tests/ -v`
-- Git : messages concis, impératif, minuscule (ex. `add lux_target_glare strategy`)
-- Spec de référence : `docs/superpowers/specs/2026-08-30-lux-glare-strategy-design.md`
+- All code, comments and labels in **French**
+- `strategies.py` must have **no** `homeassistant.*` import (tests import it directly)
+- Tests: direct import via a `sys.path` hack (existing convention of the test files)
+- Verification command: `python3 -m pytest tests/ -v`
+- Git: concise, imperative, lowercase messages (e.g. `add lux_target_glare strategy`)
+- Reference spec: `docs/superpowers/specs/2026-08-30-lux-glare-strategy-design.md`
 
 ---
 
-### Task 1: Stratégie pure `LuxTargetGlareStrategy`
+### Task 1: Pure `LuxTargetGlareStrategy` class
 
 **Files:**
-- Modify: `custom_components/sunny/strategies.py` (après `LuxTargetStrategy`, ligne ~331)
-- Test: `tests/test_strategies.py` (nouvelle classe à la fin)
+- Modify: `custom_components/sunny/strategies.py` (after `LuxTargetStrategy`, line ~331)
+- Test: `tests/test_strategies.py` (new class at the end)
 
 **Interfaces:**
-- Produces: classe `LuxTargetGlareStrategy` avec `name = "lux_target_glare"`, `label = "Cible lux anti-éblouissement (priorité sans soleil direct)"`, `compute_position(data: dict) -> int`. Lit `can_open`/`can_close` (défaut `True`) dans `data`. Enregistrée dans `STRATEGIES`.
+- Produces: class `LuxTargetGlareStrategy` with `name = "lux_target_glare"`, `label = "Cible lux anti-éblouissement (priorité sans soleil direct)"`, `compute_position(data: dict) -> int`. Reads `can_open`/`can_close` (default `True`) from `data`. Registered in `STRATEGIES`.
 
-- [ ] **Step 1: Écrire les tests qui échouent**
+- [ ] **Step 1: Write the failing tests**
 
-Ajouter à la fin de `tests/test_strategies.py` :
+Add at the end of `tests/test_strategies.py`:
 
 ```python
 # -----------------------------------------------------------------------
@@ -38,7 +38,7 @@ Ajouter à la fin de `tests/test_strategies.py` :
 # -----------------------------------------------------------------------
 
 class TestLuxTargetGlareStrategy:
-    """Tests pour la stratégie lux_target_glare (anti-éblouissement)."""
+    """Tests for the lux_target_glare strategy (anti-glare)."""
 
     def _data(self, **kw) -> dict:
         data = {
@@ -93,7 +93,7 @@ class TestLuxTargetGlareStrategy:
         assert s.compute_position(self._data(lux_value=6000, current_position=5)) == 0
 
     def test_flags_default_true(self):
-        """Sans flags (usage autonome), se comporte comme lux_target."""
+        """Without flags (standalone use), behaves like lux_target."""
         s = strategies.STRATEGIES["lux_target_glare"]
         data = self._data(lux_value=1000)
         del data["can_open"]
@@ -101,23 +101,23 @@ class TestLuxTargetGlareStrategy:
         assert s.compute_position(data) == 60
 ```
 
-- [ ] **Step 2: Vérifier l'échec**
+- [ ] **Step 2: Verify the failure**
 
 Run: `python3 -m pytest tests/test_strategies.py::TestLuxTargetGlareStrategy -v`
-Expected: FAIL — `KeyError: 'lux_target_glare'` sur `test_registered`
+Expected: FAIL — `KeyError: 'lux_target_glare'` on `test_registered`
 
-- [ ] **Step 3: Implémenter**
+- [ ] **Step 3: Implement**
 
-Dans `custom_components/sunny/strategies.py`, après la classe `LuxTargetStrategy` (ligne 331) :
+In `custom_components/sunny/strategies.py`, after the `LuxTargetStrategy` class (line 331):
 
 ```python
 class LuxTargetGlareStrategy(BaseStrategy):
-    """Régulation lux anti-éblouissement — priorité aux fenêtres sans soleil direct.
+    """Anti-glare lux regulation — priority to the windows without direct sunlight.
 
-    Les flags can_open / can_close sont calculés par le coordinator pour le
-    groupe de fenêtres partageant un capteur lux :
-    - ouverture : les fenêtres sans soleil direct d'abord
-    - fermeture : les fenêtres ensoleillées d'abord
+    The can_open / can_close flags are computed by the coordinator for the
+    group of windows sharing a lux sensor:
+    - opening: the windows without direct sunlight first
+    - closing: the sunny windows first
     """
 
     name = "lux_target_glare"
@@ -142,16 +142,16 @@ class LuxTargetGlareStrategy(BaseStrategy):
         return cur
 ```
 
-Et dans le dict `STRATEGIES`, après l'entrée `"lux_target": LuxTargetStrategy(),` :
+And in the `STRATEGIES` dict, after the `"lux_target": LuxTargetStrategy(),` entry:
 
 ```python
     "lux_target_glare": LuxTargetGlareStrategy(),
 ```
 
-- [ ] **Step 4: Vérifier le passage**
+- [ ] **Step 4: Verify that it passes**
 
 Run: `python3 -m pytest tests/test_strategies.py -v`
-Expected: PASS (tous, y compris les tests existants)
+Expected: PASS (all, including the existing tests)
 
 - [ ] **Step 5: Commit**
 
@@ -162,18 +162,18 @@ git commit -m "add lux_target_glare strategy"
 
 ---
 
-### Task 2: Helper pur `compute_glare_flags`
+### Task 2: Pure helper `compute_glare_flags`
 
 **Files:**
-- Modify: `custom_components/sunny/strategies.py` (helper au niveau module, avant la section « Stratégies »)
+- Modify: `custom_components/sunny/strategies.py` (module-level helper, before the "Strategies" section)
 - Test: `tests/test_strategies.py`
 
 **Interfaces:**
-- Produces: `compute_glare_flags(groups: list[list[str]], tiers: dict[str, int], open_margins: dict[str, bool], close_margins: dict[str, bool]) -> dict[str, dict[str, bool]]` — clé = nom de fenêtre, valeur = `{"can_open": bool, "can_close": bool}`. Consommé par le coordinator en Task 5.
+- Produces: `compute_glare_flags(groups: list[list[str]], tiers: dict[str, int], open_margins: dict[str, bool], close_margins: dict[str, bool]) -> dict[str, dict[str, bool]]` — key = window name, value = `{"can_open": bool, "can_close": bool}`. Consumed by the coordinator in Task 5.
 
-- [ ] **Step 1: Écrire les tests qui échouent**
+- [ ] **Step 1: Write the failing tests**
 
-Ajouter à la fin de `tests/test_strategies.py` :
+Add at the end of `tests/test_strategies.py`:
 
 ```python
 # -----------------------------------------------------------------------
@@ -181,9 +181,9 @@ Ajouter à la fin de `tests/test_strategies.py` :
 # -----------------------------------------------------------------------
 
 class TestComputeGlareFlags:
-    """Tests pour le calcul des flags can_open / can_close.
+    """Tests for the computation of the can_open / can_close flags.
 
-    Tier 0 = pas de soleil direct, tier 1 = soleil direct.
+    Tier 0 = no direct sunlight, tier 1 = direct sunlight.
     """
 
     def test_singleton_group_open_and_close(self):
@@ -214,7 +214,7 @@ class TestComputeGlareFlags:
         assert flags["A"]["can_close"] is True
 
     def test_two_tier0_windows_open_together(self):
-        """Expositions similaires : mêmes flags, ouverture simultanée."""
+        """Similar exposures: same flags, simultaneous opening."""
         flags = strategies.compute_glare_flags(
             [["A", "B"]], {"A": 0, "B": 0}, {"A": True, "B": True}, {"A": True, "B": True}
         )
@@ -229,14 +229,14 @@ class TestComputeGlareFlags:
         assert flags["B"] == {"can_open": True, "can_close": True}
 ```
 
-- [ ] **Step 2: Vérifier l'échec**
+- [ ] **Step 2: Verify the failure**
 
 Run: `python3 -m pytest tests/test_strategies.py::TestComputeGlareFlags -v`
 Expected: FAIL — `AttributeError: module 'strategies' has no attribute 'compute_glare_flags'`
 
-- [ ] **Step 3: Implémenter**
+- [ ] **Step 3: Implement**
 
-Dans `custom_components/sunny/strategies.py`, après `search_cover_position` (ligne 187), avant la section « Stratégies » :
+In `custom_components/sunny/strategies.py`, after `search_cover_position` (line 187), before the "Strategies" section:
 
 ```python
 def compute_glare_flags(
@@ -245,14 +245,14 @@ def compute_glare_flags(
     open_margins: dict[str, bool],
     close_margins: dict[str, bool],
 ) -> dict[str, dict[str, bool]]:
-    """Calcule les flags can_open / can_close pour la priorité anti-éblouissement.
+    """Compute the can_open / can_close flags for the anti-glare priority.
 
-    Tier 0 = pas de soleil direct, tier 1 = soleil direct.
+    Tier 0 = no direct sunlight, tier 1 = direct sunlight.
 
-    - Ouverture : une fenêtre tier 0 ouvre toujours ; une fenêtre tier 1
-      n'ouvre que lorsqu'aucune fenêtre tier 0 de son groupe n'a de marge.
-    - Fermeture : une fenêtre tier 1 ferme toujours ; une fenêtre tier 0 ne
-      ferme que lorsqu'aucune fenêtre tier 1 de son groupe n'a de marge.
+    - Opening: a tier 0 window always opens; a tier 1 window opens only when
+      no tier 0 window of its group has any margin.
+    - Closing: a tier 1 window always closes; a tier 0 window closes only when
+      no tier 1 window of its group has any margin.
     """
     flags: dict[str, dict[str, bool]] = {}
     for group in groups:
@@ -269,7 +269,7 @@ def compute_glare_flags(
     return flags
 ```
 
-- [ ] **Step 4: Vérifier le passage**
+- [ ] **Step 4: Verify that it passes**
 
 Run: `python3 -m pytest tests/test_strategies.py -v`
 Expected: PASS
@@ -281,22 +281,22 @@ git add custom_components/sunny/strategies.py tests/test_strategies.py
 git commit -m "add glare priority flags computation"
 ```
 
-> **Note post-exécution** : les tests 3 et 4 du brief contredisaient la formule de la spec (`can_open`/`can_close` sans AND sur la marge propre) ; corrigés en faveur de la spec par le commit 6c26483.
+> **Post-execution note**: tests 3 and 4 of the brief contradicted the spec formula (`can_open`/`can_close` without an AND on the window's own margin); fixed in favor of the spec by commit 6c26483.
 
 ---
 
-### Task 3: Regroupement `_merge_sensor_groups` (coordinator)
+### Task 3: `_merge_sensor_groups` grouping (coordinator)
 
 **Files:**
-- Modify: `custom_components/sunny/coordinator.py` (fonction module, après `_LOGGER`)
-- Test: `tests/test_coordinator.py` (nouvelle classe à la fin)
+- Modify: `custom_components/sunny/coordinator.py` (module function, after `_LOGGER`)
+- Test: `tests/test_coordinator.py` (new class at the end)
 
 **Interfaces:**
-- Produces: `_merge_sensor_groups(resolved: dict[str, set[str]]) -> list[list[str]]` — groupes de noms de fenêtres fusionnés par intersection (directe ou en chaîne) des ensembles de capteurs.
+- Produces: `_merge_sensor_groups(resolved: dict[str, set[str]]) -> list[list[str]]` — groups of window names merged by intersection (direct or chained) of the sensor sets.
 
-- [ ] **Step 1: Écrire les tests qui échouent**
+- [ ] **Step 1: Write the failing tests**
 
-Ajouter à la fin de `tests/test_coordinator.py` :
+Add at the end of `tests/test_coordinator.py`:
 
 ```python
 # ---------------------------------------------------------------------------
@@ -304,14 +304,14 @@ Ajouter à la fin de `tests/test_coordinator.py` :
 # ---------------------------------------------------------------------------
 
 class TestMergeSensorGroups:
-    """Tests pour le regroupement par capteurs résolus partagés."""
+    """Tests for the grouping by shared resolved sensors."""
 
     def test_no_intersection_separate(self):
         resolved = {"Grand": {"s1"}, "Cuisine": {"s2"}}
         assert coordinator_module._merge_sensor_groups(resolved) == [["Grand"], ["Cuisine"]]
 
     def test_shared_sensor_merged(self):
-        """Salon (area) + cuisine (manuelle) résolvent la même entité → même groupe."""
+        """Living room (area) + kitchen (manual) resolve the same entity → same group."""
         resolved = {"Grand": {"sensor.salon_lux"}, "Cuisine": {"sensor.salon_lux"}}
         assert coordinator_module._merge_sensor_groups(resolved) == [["Grand", "Cuisine"]]
 
@@ -325,22 +325,22 @@ class TestMergeSensorGroups:
         assert coordinator_module._merge_sensor_groups(resolved) == [["A"], ["B"]]
 ```
 
-- [ ] **Step 2: Vérifier l'échec**
+- [ ] **Step 2: Verify the failure**
 
 Run: `python3 -m pytest tests/test_coordinator.py::TestMergeSensorGroups -v`
 Expected: FAIL — `AttributeError: ... has no attribute '_merge_sensor_groups'`
 
-- [ ] **Step 3: Implémenter**
+- [ ] **Step 3: Implement**
 
-Dans `custom_components/sunny/coordinator.py`, après la ligne `_LOGGER = logging.getLogger(__name__)` :
+In `custom_components/sunny/coordinator.py`, after the line `_LOGGER = logging.getLogger(__name__)`:
 
 ```python
 def _merge_sensor_groups(resolved: dict[str, set[str]]) -> list[list[str]]:
-    """Fusionne les fenêtres partageant au moins un capteur lux résolu.
+    """Merge the windows sharing at least one resolved lux sensor.
 
-    Chaque groupe est une liste de noms de fenêtres. Deux fenêtres dont les
-    ensembles de capteurs s'intersectent — directement ou via une chaîne —
-    finissent dans le même groupe.
+    Each group is a list of window names. Two windows whose sensor sets
+    intersect — directly or through a chain — end up in the same
+    group.
     """
     groups = [[name] for name in resolved]
     changed = True
@@ -360,7 +360,7 @@ def _merge_sensor_groups(resolved: dict[str, set[str]]) -> list[list[str]]:
     return groups
 ```
 
-- [ ] **Step 4: Vérifier le passage**
+- [ ] **Step 4: Verify that it passes**
 
 Run: `python3 -m pytest tests/test_coordinator.py -v`
 Expected: PASS
@@ -374,18 +374,18 @@ git commit -m "add lux sensor group merging"
 
 ---
 
-### Task 4: Refactor `_resolve_lux_context` (comportement préservé)
+### Task 4: Refactor `_resolve_lux_context` (behavior preserved)
 
 **Files:**
-- Modify: `custom_components/sunny/coordinator.py:107-199` (remplacement de `_compute_lux_target_position`)
+- Modify: `custom_components/sunny/coordinator.py:107-199` (replacement of `_compute_lux_target_position`)
 - Test: `tests/test_coordinator.py`
 
 **Interfaces:**
-- Produces: `_resolve_lux_context(win: dict) -> dict` avec clés `"lux"` (float | None), `"fallback"` (int), `"current_position"` (int), `"sensors"` (set[str]). `_compute_lux_target_position(win, strategy) -> int` garde sa signature et son comportement (tests existants `TestComputeLuxTargetStale` et `TestComputeLuxTargetPreviousDesired` doivent rester verts sans modification).
+- Produces: `_resolve_lux_context(win: dict) -> dict` with keys `"lux"` (float | None), `"fallback"` (int), `"current_position"` (int), `"sensors"` (set[str]). `_compute_lux_target_position(win, strategy) -> int` keeps its signature and its behavior (the existing `TestComputeLuxTargetStale` and `TestComputeLuxTargetPreviousDesired` tests must stay green without modification).
 
-- [ ] **Step 1: Écrire le test du contexte (échoue d'abord)**
+- [ ] **Step 1: Write the context test (fails first)**
 
-Ajouter à la fin de `tests/test_coordinator.py` :
+Add at the end of `tests/test_coordinator.py`:
 
 ```python
 # ---------------------------------------------------------------------------
@@ -393,7 +393,7 @@ Ajouter à la fin de `tests/test_coordinator.py` :
 # ---------------------------------------------------------------------------
 
 class TestResolveLuxContext:
-    """Tests pour la résolution du contexte lux (refactor de _compute_lux_target_position)."""
+    """Tests for the lux context resolution (refactor of _compute_lux_target_position)."""
 
     NOW = datetime(2026, 7, 25, 18, 40, 0, tzinfo=timezone.utc)
 
@@ -459,26 +459,26 @@ class TestResolveLuxContext:
         assert ctx["fallback"] == 50
 ```
 
-- [ ] **Step 2: Vérifier l'échec**
+- [ ] **Step 2: Verify the failure**
 
 Run: `python3 -m pytest tests/test_coordinator.py::TestResolveLuxContext -v`
 Expected: FAIL — `AttributeError: ... has no attribute '_resolve_lux_context'`
 
-- [ ] **Step 3: Refactorer (extraire, ne rien changer au comportement)**
+- [ ] **Step 3: Refactor (extract, change nothing in the behavior)**
 
-Remplacer intégralement `_compute_lux_target_position` (coordinator.py:107-199) par :
+Replace `_compute_lux_target_position` entirely (coordinator.py:107-199) with:
 
 ```python
     def _resolve_lux_context(self, win: dict) -> dict:
-        """Résout le contexte lux d'une fenêtre.
+        """Resolve the lux context of a window.
 
-        Retourne un dict avec :
-        - "lux" : valeur lux agrégée, ou None si capteur indisponible/stale
-          ou volet en mouvement
-        - "fallback" : position de repli (snapshot précédent si disponible,
-          sinon position courante du volet)
-        - "current_position" : position courante du volet (100 si inconnue)
-        - "sensors" : ensemble des capteurs lux résolus
+        Returns a dict with:
+        - "lux": aggregated lux value, or None if the sensor is unavailable/stale
+          or the blind is moving
+        - "fallback": fallback position (previous snapshot if available,
+          otherwise the current position of the blind)
+        - "current_position": current position of the blind (100 if unknown)
+        - "sensors": set of the resolved lux sensors
         """
         name = win.get("name", "Fenêtre")
         cover_entity = win.get("cover_entity", "")
@@ -497,10 +497,10 @@ Remplacer intégralement `_compute_lux_target_position` (coordinator.py:107-199)
         previous_desired = self._previous_desired(name)
         fallback = previous_desired if previous_desired is not None else current_position
 
-        # Volet en mouvement : la position instantanée ne correspondra pas à
-        # la position d'arrêt et le capteur lux ne reflète pas la position
-        # finale → conserver le snapshot précédent pour éviter que le switch
-        # ne prenne le settle pour une intervention manuelle.
+        # Blind moving: the instantaneous position will not match the
+        # stop position and the lux sensor does not reflect the final
+        # position → keep the previous snapshot so that the switch does not
+        # mistake the settle for a manual intervention.
         if cover_state is not None and str(cover_state.state) in ("opening", "closing", "moving"):
             return {
                 "lux": None,
@@ -576,9 +576,9 @@ Remplacer intégralement `_compute_lux_target_position` (coordinator.py:107-199)
         }
 
     def _compute_lux_target_position(self, win: dict, strategy) -> int:
-        """Calcule la position pour une fenêtre en stratégie lux_target.
+        """Compute the position for a window in the lux_target strategy.
 
-        Retourne la position inchangée si aucun capteur frais.
+        Returns the unchanged position if no sensor is fresh.
         """
         ctx = self._resolve_lux_context(win)
         lux = ctx["lux"]
@@ -601,10 +601,10 @@ Remplacer intégralement `_compute_lux_target_position` (coordinator.py:107-199)
         return new_position
 ```
 
-- [ ] **Step 4: Vérifier — nouveaux tests ET régression existante**
+- [ ] **Step 4: Verify — new tests AND existing regression**
 
 Run: `python3 -m pytest tests/test_coordinator.py -v`
-Expected: PASS — nouveaux tests `TestResolveLuxContext` + tous les tests existants (`TestComputeLuxTargetStale`, `TestComputeLuxTargetPreviousDesired`) restent verts sans modification
+Expected: PASS — new `TestResolveLuxContext` tests + all the existing tests (`TestComputeLuxTargetStale`, `TestComputeLuxTargetPreviousDesired`) stay green without modification
 
 - [ ] **Step 5: Commit**
 
@@ -615,28 +615,28 @@ git commit -m "refactor lux context resolution"
 
 ---
 
-### Task 5: Arbitrage `_apply_lux_glare` + intégration passe 2
+### Task 5: `_apply_lux_glare` arbitration + pass 2 integration
 
 **Files:**
-- Modify: `custom_components/sunny/coordinator.py` (méthode `_apply_lux_glare` dans la classe, après `_compute_lux_target_position` ; import `compute_glare_flags` ligne 37 ; dispatch dans `_async_update_data` lignes 227-282)
+- Modify: `custom_components/sunny/coordinator.py` (`_apply_lux_glare` method in the class, after `_compute_lux_target_position`; `compute_glare_flags` import line 37; dispatch in `_async_update_data` lines 227-282)
 - Test: `tests/test_coordinator.py`
 
 **Interfaces:**
 - Consumes: `_resolve_lux_context` (Task 4), `_merge_sensor_groups` (Task 3), `compute_glare_flags` (Task 2), `get_strategy("lux_target_glare")` (Task 1)
-- Produces: `SunnyCoordinator._apply_lux_glare(lux_ctx: dict, results: dict, windows: list) -> None` — écrit `results[name]["desired_position"]` (clampé min/max) pour chaque fenêtre de `lux_ctx`.
+- Produces: `SunnyCoordinator._apply_lux_glare(lux_ctx: dict, results: dict, windows: list) -> None` — writes `results[name]["desired_position"]` (clamped min/max) for each window in `lux_ctx`.
 
-- [ ] **Step 1: Écrire les tests qui échouent**
+- [ ] **Step 1: Write the failing tests**
 
-Ajouter à la fin de `tests/test_coordinator.py` :
+Add at the end of `tests/test_coordinator.py`:
 
 ```python
 # ---------------------------------------------------------------------------
-# Tests _apply_lux_glare — arbitrage anti-éblouissement par groupe
+# Tests _apply_lux_glare — anti-glare arbitration per group
 # ---------------------------------------------------------------------------
 
 class TestApplyLuxGlare:
-    """Scénario réel : grand (ouest), petit salon (sud) et cuisine (sud)
-    partagent le capteur lux du salon."""
+    """Real-world scenario: large (west), small living room (south) and kitchen (south)
+    share the living room lux sensor."""
 
     def _windows(self):
         return [
@@ -656,7 +656,7 @@ class TestApplyLuxGlare:
         }
 
     def _ctx(self, lux=1000.0):
-        """Contexte lux : les 3 fenêtres résolvent sensor.salon_lux."""
+        """Lux context: the 3 windows resolve sensor.salon_lux."""
         def _one(pos=50):
             return {"lux": lux, "fallback": pos, "current_position": pos,
                     "sensors": {"sensor.salon_lux"}}
@@ -667,7 +667,7 @@ class TestApplyLuxGlare:
         }
 
     def test_too_dark_tier0_opens_tier1_holds(self, coordinator_instance):
-        """Trop sombre : le grand (sans soleil direct) ouvre, les autres tiennent."""
+        """Too dark: the large window (no direct sunlight) opens, the others hold."""
         coordinator_instance.data = {}
         results = self._results()
         coordinator_instance._apply_lux_glare(self._ctx(1000.0), results, self._windows())
@@ -676,10 +676,10 @@ class TestApplyLuxGlare:
         assert results["Cuisine"]["desired_position"] == 50
 
     def test_too_dark_tier0_saturated_tier1_open_together(self, coordinator_instance):
-        """Grand saturé à 100 : petit salon ET cuisine ouvrent ensemble."""
+        """Large saturated at 100: small living room AND kitchen open together."""
         coordinator_instance.data = {"Grand": {"desired_position": 100}}
         ctx = self._ctx(1000.0)
-        ctx["Grand"]["current_position"] = 100  # déjà ouvert physiquement
+        ctx["Grand"]["current_position"] = 100  # already physically open
         ctx["Grand"]["fallback"] = 100
         results = self._results()
         coordinator_instance._apply_lux_glare(ctx, results, self._windows())
@@ -688,7 +688,7 @@ class TestApplyLuxGlare:
         assert results["Cuisine"]["desired_position"] == 60
 
     def test_too_bright_tier1_closes_tier0_holds(self, coordinator_instance):
-        """Trop clair : les fenêtres ensoleillées ferment, le grand tient."""
+        """Too bright: the sunny windows close, the large one holds."""
         coordinator_instance.data = {}
         results = self._results()
         coordinator_instance._apply_lux_glare(self._ctx(6000.0), results, self._windows())
@@ -697,14 +697,14 @@ class TestApplyLuxGlare:
         assert results["Cuisine"]["desired_position"] == 40
 
     def test_too_bright_tier1_saturated_tier0_closes(self, coordinator_instance):
-        """Ensoleillées déjà fermées : le grand ferme à son tour."""
+        """Sunny windows already closed: the large one closes in turn."""
         coordinator_instance.data = {
             "Grand": {"desired_position": 50},
             "Petit salon": {"desired_position": 0},
             "Cuisine": {"desired_position": 0},
         }
         ctx = self._ctx(6000.0)
-        ctx["Petit salon"]["current_position"] = 0  # déjà fermé physiquement
+        ctx["Petit salon"]["current_position"] = 0  # already physically closed
         ctx["Petit salon"]["fallback"] = 0
         ctx["Cuisine"]["current_position"] = 0
         ctx["Cuisine"]["fallback"] = 0
@@ -715,7 +715,7 @@ class TestApplyLuxGlare:
         assert results["Cuisine"]["desired_position"] == 0
 
     def test_lux_none_fallback_for_all(self, coordinator_instance):
-        """Pas de capteur frais : position de repli, quel que soit le tier."""
+        """No fresh sensor: fallback position, whatever the tier."""
         coordinator_instance.data = {}
         ctx = self._ctx(lux=None)
         results = self._results()
@@ -725,7 +725,7 @@ class TestApplyLuxGlare:
         assert results["Cuisine"]["desired_position"] == 50
 
     def test_no_sensor_window_is_singleton(self, coordinator_instance):
-        """Fenêtre sans capteur résolu : groupe singleton, repli sur fallback."""
+        """Window without a resolved sensor: singleton group, fallback to the fallback value."""
         coordinator_instance.data = {}
         ctx = {
             "Isolée": {"lux": None, "fallback": 42, "current_position": 30,
@@ -738,10 +738,10 @@ class TestApplyLuxGlare:
         assert results["Isolée"]["desired_position"] == 42
 
     def test_respects_max_position_clamp(self, coordinator_instance):
-        """Le clamp min/max de la fenêtre s'applique après la stratégie."""
+        """The min/max clamp of the window applies after the strategy."""
         coordinator_instance.data = {}
         windows = self._windows()
-        windows[0]["max_position"] = 55  # Grand plafonné à 55
+        windows[0]["max_position"] = 55  # Large capped at 55
         ctx = self._ctx(1000.0)
         ctx["Grand"]["current_position"] = 50
         results = self._results()
@@ -749,29 +749,29 @@ class TestApplyLuxGlare:
         assert results["Grand"]["desired_position"] == 55
 ```
 
-- [ ] **Step 2: Vérifier l'échec**
+- [ ] **Step 2: Verify the failure**
 
 Run: `python3 -m pytest tests/test_coordinator.py::TestApplyLuxGlare -v`
 Expected: FAIL — `AttributeError: ... has no attribute '_apply_lux_glare'`
 
-- [ ] **Step 3: Implémenter**
+- [ ] **Step 3: Implement**
 
-3a. Modifier l'import ligne 37 de `custom_components/sunny/coordinator.py` :
+3a. Modify the line 37 import of `custom_components/sunny/coordinator.py`:
 
 ```python
 from .strategies import compute_glare_flags, get_strategy
 ```
 
-3b. Ajouter la méthode dans la classe `SunnyCoordinator`, après `_compute_lux_target_position` :
+3b. Add the method in the `SunnyCoordinator` class, after `_compute_lux_target_position`:
 
 ```python
     def _apply_lux_glare(self, lux_ctx: dict, results: dict, windows: list) -> None:
-        """Calcule desired_position des fenêtres en stratégie lux_target_glare.
+        """Compute desired_position for the windows in the lux_target_glare strategy.
 
-        Regroupe les fenêtres partageant au moins un capteur lux résolu, puis
-        applique la priorité anti-éblouissement : ouverture des fenêtres sans
-        soleil direct en premier, fermeture des fenêtres ensoleillées en
-        premier. Les fenêtres d'exposition similaire bougent ensemble.
+        Groups the windows sharing at least one resolved lux sensor, then
+        applies the anti-glare priority: opening of the windows without
+        direct sunlight first, closing of the sunny windows first.
+        Windows with a similar exposure move together.
         """
         strategy = get_strategy("lux_target_glare")
         wins_by_name = {w.get("name", "Fenêtre"): w for w in windows}
@@ -791,7 +791,7 @@ from .strategies import compute_glare_flags, get_strategy
             max_pos = int(win.get(CONF_MAX_POSITION, DEFAULT_MAX_POSITION))
             bounds[name] = (min_pos, max_pos)
             prev = self._previous_desired(name)
-            # Premier cycle sans historique : marge considérée disponible
+            # First cycle without history: margin considered available
             open_margins[name] = True if prev is None else prev < max_pos
             close_margins[name] = True if prev is None else prev > min_pos
 
@@ -829,7 +829,7 @@ from .strategies import compute_glare_flags, get_strategy
                 )
 ```
 
-3c. Dans `_async_update_data`, remplacer le bloc de dispatch (lignes 273-282) :
+3c. In `_async_update_data`, replace the dispatch block (lines 273-282):
 
 ```python
             strategy_name = win.get("strategy", "block_all")
@@ -844,14 +844,14 @@ from .strategies import compute_glare_flags, get_strategy
             data["desired_position"] = max(min_pos, min(max_pos, data["desired_position"]))
 ```
 
-par :
+with:
 
 ```python
             strategy_name = win.get("strategy", "block_all")
             strategy = get_strategy(strategy_name)
             data["strategy"] = strategy_name
             if strategy_name == "lux_target_glare":
-                # Passe 2 : arbitrage par groupe de capteurs partagés
+                # Pass 2: arbitration per group of shared sensors
                 lux_ctx[name] = self._resolve_lux_context(win)
             elif strategy_name == "lux_target":
                 data["desired_position"] = self._compute_lux_target_position(win, strategy)
@@ -863,14 +863,14 @@ par :
                 data["desired_position"] = max(min_pos, min(max_pos, data["desired_position"]))
 ```
 
-3d. Déclarer `lux_ctx` avant la boucle des fenêtres (après `results = {}`, ligne 227) :
+3d. Declare `lux_ctx` before the window loop (after `results = {}`, line 227):
 
 ```python
         results = {}
         lux_ctx: dict[str, dict] = {}
 ```
 
-3e. Appeler la passe 2 après la boucle, avant `return results` (fin de `_async_update_data`) :
+3e. Call pass 2 after the loop, before `return results` (end of `_async_update_data`):
 
 ```python
         if lux_ctx:
@@ -879,10 +879,10 @@ par :
         return results
 ```
 
-- [ ] **Step 4: Vérifier le passage**
+- [ ] **Step 4: Verify that it passes**
 
 Run: `python3 -m pytest tests/test_coordinator.py tests/test_strategies.py -v`
-Expected: PASS (nouveaux tests `TestApplyLuxGlare` + régression complète des deux fichiers)
+Expected: PASS (new `TestApplyLuxGlare` tests + full regression of both files)
 
 - [ ] **Step 5: Commit**
 
@@ -893,28 +893,28 @@ git commit -m "add lux glare group arbitration"
 
 ---
 
-### Task 6: Vérification complète + mise à jour AGENTS.md
+### Task 6: Complete verification + AGENTS.md update
 
 **Files:**
-- Modify: `AGENTS.md` (compteur de tests dans la section Commands)
+- Modify: `AGENTS.md` (test counter in the Commands section)
 
-- [ ] **Step 1: Lancer la suite complète**
+- [ ] **Step 1: Run the full suite**
 
 Run: `python3 -m pytest tests/ -v`
-Expected: PASS — 0 échec. Noter le nombre total de tests affiché (ex. `249 passed`).
+Expected: PASS — 0 failures. Note the total number of tests displayed (e.g. `249 passed`).
 
-- [ ] **Step 2: Mettre à jour le compteur dans AGENTS.md**
+- [ ] **Step 2: Update the counter in AGENTS.md**
 
-Dans la section `## Commands`, remplacer le commentaire de la commande pytest par le nouveau nombre (issu de l'étape 1) et ajouter `coordinator` à la liste si absent :
+In the `## Commands` section, replace the comment of the pytest command with the new number (from step 1) and add `coordinator` to the list if absent:
 
 ```bash
 python3 -m pytest tests/ -v    # <N> unit tests (solar_math + strategies + switch + number + button + services + coordinator)
 ```
 
-- [ ] **Step 3: Vérifier la non-régression sélective lux_target existant**
+- [ ] **Step 3: Verify the selective non-regression of the existing lux_target**
 
 Run: `python3 -m pytest tests/test_coordinator.py::TestComputeLuxTargetStale tests/test_coordinator.py::TestComputeLuxTargetPreviousDesired tests/test_strategies.py::TestLuxTargetStrategy -v`
-Expected: PASS — le comportement de `lux_target` est inchangé
+Expected: PASS — the behavior of `lux_target` is unchanged
 
 - [ ] **Step 4: Commit**
 
