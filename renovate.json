@@ -2,5 +2,30 @@
   "$schema": "https://docs.renovatebot.com/renovate-schema.json",
   "extends": ["config:best-practices"],
   "labels": ["dependencies"],
-  "reviewers": ["agravelot"]
+  "reviewers": ["agravelot"],
+  "platformAutomerge": false,
+  "lockFileMaintenance": {
+    "enabled": true,
+    "schedule": ["before 6am on monday"],
+    "automerge": true
+  },
+  "vulnerabilityAlerts": {
+    "enabled": true,
+    "labels": ["security"],
+    "automerge": true
+  },
+  "packageRules": [
+    {
+      "description": "One PR for every digest refresh, automerged once checks pass",
+      "matchUpdateTypes": ["digest", "pinDigest"],
+      "groupName": "digest updates",
+      "automerge": true
+    },
+    {
+      "description": "Automerge non-major updates once CI passes; pre-1.0 packages stay manual because SemVer allows breaking changes in any bump",
+      "matchUpdateTypes": ["minor", "patch"],
+      "matchCurrentVersion": "!/^0/",
+      "automerge": true
+    }
+  ]
 }
